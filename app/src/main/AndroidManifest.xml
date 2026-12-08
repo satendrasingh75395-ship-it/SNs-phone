@@ -1,3 +1,4 @@
+
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
@@ -27,8 +28,14 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="tel" />
             </intent-filter>
-
         </activity>
+
+        <activity
+            android:name=".SNSInCallActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true" />
 
         <service
             android:name=".SNSInCallService"
@@ -42,9 +49,16 @@
             <intent-filter>
                 <action android:name="android.telecom.InCallService" />
             </intent-filter>
-
         </service>
 
     </application>
 </manifest>
+
+
+
+
+
+
+
+
 
