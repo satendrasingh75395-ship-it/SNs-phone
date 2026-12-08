@@ -39,6 +39,49 @@ fun CallScreen() {
     val waitingCall = SNSActiveCall.getRingingCall()
     val otherCall = SNSActiveCall.getOtherCall()
 
+val waitingNumber =
+    waitingCall?.details?.handle?.schemeSpecificPart ?: ""
+
+val waitingContactName by produceState(
+    initialValue = "",
+    key1 = waitingNumber
+) {
+    value = withContext(Dispatchers.IO) {
+        if (
+            waitingNumber.isNotBlank() &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.READ_CONTACTS
+            ) == PackageManager.PERMISSION_GRANTED
+        ) {
+            try {
+                val uri = Uri.withAppendedPath(
+                    ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
+                    Uri.encode(waitingNumber)
+                )
+
+                context.contentResolver.query(
+                    uri,
+                    arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME),
+                    null,
+                    null,
+                    null
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        cursor.getString(0) ?: ""
+                    } else {
+                        ""
+                    }
+                } ?: ""
+            } catch (e: Exception) {
+                ""
+            }
+        } else {
+            ""
+        }
+    }
+}
+
     val context = androidx.compose.ui.platform.LocalContext.current
     val isMuted = SNSActiveCall.isMuted.value
     val audioRoute = SNSActiveCall.audioRoute.value
@@ -177,8 +220,9 @@ if (waitingCall != null) {
     )
 
     Text(
-        waitingCall.details.handle?.schemeSpecificPart
-            ?: "Unknown Number",
+        waitingContactName.ifBlank {
+    waitingNumber.ifBlank { "Unknown Number" }
+}
         color = Color.White,
         fontSize = 22.sp
     )
