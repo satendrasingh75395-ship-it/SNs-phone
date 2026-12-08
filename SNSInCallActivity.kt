@@ -56,6 +56,26 @@ fun CallScreen() {
         Call.STATE_DISCONNECTED -> "Call Ended"
         else -> "Call"
     }
+     
+var elapsedSeconds by remember { mutableIntStateOf(0) }
+
+LaunchedEffect(call?.state) {
+    if (call?.state == Call.STATE_ACTIVE) {
+        elapsedSeconds = 0
+        while (true) {
+            kotlinx.coroutines.delay(1000)
+            elapsedSeconds++
+        }
+    } else {
+        elapsedSeconds = 0
+    }
+}
+
+val callDuration = String.format(
+    "%02d:%02d",
+    elapsedSeconds / 60,
+    elapsedSeconds % 60
+)
 
     Column(
         modifier = Modifier
@@ -70,6 +90,15 @@ fun CallScreen() {
             color = Color.White,
             fontSize = 23.sp
         )
+        
+if (call?.state == Call.STATE_ACTIVE) {
+    Spacer(Modifier.height(8.dp))
+    Text(
+        text = callDuration,
+        color = Color(0xFF00E676),
+        fontSize = 22.sp
+    )
+}
 
         Spacer(Modifier.height(20.dp))
 
