@@ -168,10 +168,12 @@ fun CallScreen() {
                     }
 
                     Button(onClick = {
-                        val intent = Intent(Intent.ACTION_DIAL)
-                        startDialer(intent)
-                    }) {
-                        Text("Add Call")
+    val intent = Intent(Intent.ACTION_DIAL).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    context.startActivity(intent)
+}) {
+    Text("Add Call")
                     }
                 }
 
