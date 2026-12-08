@@ -1,3 +1,5 @@
+Kotlin
+
 package com.sns.phone
 
 import android.Manifest
@@ -64,7 +66,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val preferences = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        val preferences = getSharedPreferences(
+            PREFS_NAME,
+            MODE_PRIVATE
+        )
 
         setContent {
             var themeMode by remember {
@@ -147,9 +152,12 @@ fun PhoneMainScreen(
     onCall: (String) -> Unit
 ) {
     val context = LocalContext.current
+
+    // FIX: Use 0 for MODE_PRIVATE.
     val preferences = remember {
-        context.getSharedPreferences(PREFS_NAME, ComponentActivity.MODE_PRIVATE)
+        context.getSharedPreferences(PREFS_NAME, 0)
     }
+
     val colors = MaterialTheme.colorScheme
 
     var selectedTab by remember { mutableStateOf("Keypad") }
@@ -193,6 +201,7 @@ fun PhoneMainScreen(
                 )
 
                 wallpaperUri = uri
+
                 preferences.edit()
                     .putString(WALLPAPER_KEY, uri.toString())
                     .apply()
@@ -420,8 +429,7 @@ fun PhoneMainScreen(
                                 .background(
                                     if (wallpaperBitmap != null)
                                         Color.Black.copy(alpha = 0.42f)
-                                    else
-                                        Color.Transparent
+                                    else Color.Transparent
                                 )
                                 .verticalScroll(rememberScrollState()),
                             horizontalAlignment = Alignment.CenterHorizontally
@@ -460,8 +468,7 @@ fun PhoneMainScreen(
                                                 "Enter number",
                                                 color = if (wallpaperBitmap != null)
                                                     Color.White.copy(alpha = 0.75f)
-                                                else
-                                                    colors.onSurface.copy(alpha = 0.5f),
+                                                else colors.onSurface.copy(alpha = 0.5f),
                                                 fontSize = 20.sp
                                             )
                                         }
@@ -495,16 +502,14 @@ fun PhoneMainScreen(
                                                 containerColor =
                                                     if (wallpaperBitmap != null)
                                                         Color.Black.copy(alpha = 0.55f)
-                                                    else
-                                                        colors.secondaryContainer
+                                                    else colors.secondaryContainer
                                             )
                                         ) {
                                             Text(
                                                 key,
                                                 color = if (wallpaperBitmap != null)
                                                     Color.White
-                                                else
-                                                    colors.onSecondaryContainer,
+                                                else colors.onSecondaryContainer,
                                                 fontSize = 27.sp
                                             )
                                         }
@@ -565,8 +570,7 @@ fun PhoneMainScreen(
                             HorizontalDivider(
                                 color = if (wallpaperBitmap != null)
                                     Color.White.copy(alpha = 0.4f)
-                                else
-                                    colors.outline,
+                                else colors.outline,
                                 modifier = Modifier.padding(vertical = 10.dp)
                             )
 
@@ -597,7 +601,8 @@ fun PhoneMainScreen(
                                         preferences.edit()
                                             .remove(WALLPAPER_KEY)
                                             .apply()
-                                        permissionMessage = "Default wallpaper restored."
+                                        permissionMessage =
+                                            "Default wallpaper restored."
                                     }
                                 ) {
                                     Text(
@@ -789,7 +794,7 @@ fun PhoneMainScreen(
 
                 "Recording" -> PlaceholderPage(
                     "Call Recording",
-                    "Recording सुविधा अभी जोड़ी नहीं गई है। Android, फोन निर्माता और क्षेत्र के नियमों के अनुसार अलग सेवा जरूरी होगी।"
+                    "Recording सुविधा अभी जोड़ी नहीं गई है। Android और फोन निर्माता की अनुमति के अनुसार अलग सेवा जरूरी होगी।"
                 )
 
                 "Settings" -> {
