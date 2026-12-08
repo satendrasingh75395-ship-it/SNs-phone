@@ -1,5 +1,6 @@
 package com.sns.phone
 
+import android.app.role.RoleManager
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
