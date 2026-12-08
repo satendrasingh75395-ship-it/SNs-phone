@@ -35,6 +35,7 @@ class SNSInCallActivity : ComponentActivity() {
 @Composable
 fun CallScreen() {
     val call by SNSActiveCall.currentCall
+    val context = androidx.compose.ui.platform.LocalContext.current
     val isMuted = SNSActiveCall.isMuted.value
     val audioRoute = SNSActiveCall.audioRoute.value
 
