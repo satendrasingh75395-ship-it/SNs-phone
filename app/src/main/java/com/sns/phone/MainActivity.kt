@@ -1,5 +1,3 @@
-Kotlin
-
 package com.sns.phone
 
 import android.Manifest
