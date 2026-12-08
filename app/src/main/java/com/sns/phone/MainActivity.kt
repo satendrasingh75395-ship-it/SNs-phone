@@ -60,6 +60,7 @@ data class RecentCall(
     val duration: String
 )
 
+
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -94,21 +95,27 @@ class MainActivity : ComponentActivity() {
                 }
             )
         }
-    }
-if (android.os.Build.VERSION.SDK_INT >= 29) {
-    val roleManager = getSystemService(RoleManager::class.java)
 
-    if (
-        roleManager != null &&
-        roleManager.isRoleAvailable(RoleManager.ROLE_DIALER) &&
-        !roleManager.isRoleHeld(RoleManager.ROLE_DIALER)
-    ) {
-        startActivityForResult(
-            roleManager.createRequestRoleIntent(RoleManager.ROLE_DIALER),
-            1001
-        )
+        // Default Phone App request
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            val roleManager = getSystemService(RoleManager::class.java)
+
+            if (
+                roleManager != null &&
+                roleManager.isRoleAvailable(RoleManager.ROLE_DIALER) &&
+                !roleManager.isRoleHeld(RoleManager.ROLE_DIALER)
+            ) {
+                startActivityForResult(
+                    roleManager.createRequestRoleIntent(
+                        RoleManager.ROLE_DIALER
+                    ),
+                    1001
+                )
+            }
+        }
     }
 }
+
 
 @Composable
 fun SNSPhoneApp(
