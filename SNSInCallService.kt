@@ -1,25 +1,38 @@
+
 package com.sns.phone
 
 import android.telecom.Call
 import android.telecom.InCallService
+import androidx.compose.runtime.mutableStateOf
 
 object SNSActiveCall {
-    @Volatile
-    var currentCall: Call? = null
+    val currentCall = mutableStateOf<Call?>(null)
 }
 
 class SNSInCallService : InCallService() {
 
     override fun onCallAdded(call: Call) {
         super.onCallAdded(call)
-        SNSActiveCall.currentCall = call
+        SNSActiveCall.currentCall.value = call
     }
 
     override fun onCallRemoved(call: Call) {
         super.onCallRemoved(call)
 
-        if (SNSActiveCall.currentCall === call) {
-            SNSActiveCall.currentCall = null
+        if (SNSActiveCall.currentCall.value === call) {
+            SNSActiveCall.currentCall.value = null
         }
     }
 }
+
+
+
+
+
+
+
+
+
+
+
+
