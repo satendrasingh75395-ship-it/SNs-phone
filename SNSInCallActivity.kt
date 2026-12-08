@@ -44,6 +44,47 @@ fun CallScreen() {
 
     val number =
         call?.details?.handle?.schemeSpecificPart ?: "Unknown Number"
+      
+val context = LocalContext.current
+
+val contactName by produceState(
+    initialValue = "",
+    key1 = number
+) {
+    value = withContext(Dispatchers.IO) {
+        if (
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.READ_CONTACTS
+            ) == PackageManager.PERMISSION_GRANTED
+        ) {
+            try {
+                val uri = Uri.withAppendedPath(
+                    ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
+                    Uri.encode(number)
+                )
+
+                context.contentResolver.query(
+                    uri,
+                    arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME),
+                    null,
+                    null,
+                    null
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        cursor.getString(0) ?: ""
+                    } else {
+                        ""
+                    }
+                } ?: ""
+            } catch (e: Exception) {
+                ""
+            }
+        } else {
+            ""
+        }
+    }
+}
 
     val isIncoming = call?.state == Call.STATE_RINGING
 
@@ -102,11 +143,19 @@ if (call?.state == Call.STATE_ACTIVE) {
 
         Spacer(Modifier.height(20.dp))
 
-        Text(
-            text = number,
-            color = Color.White,
-            fontSize = 27.sp
-        )
+        
+Text(
+    text = contactName.ifBlank { number },
+    color = Color.White,
+    fontSize = 27.sp
+)
+
+Text(
+    text = number,
+    color = Color.LightGray,
+    fontSize = 16.sp
+)
+
 
         Spacer(Modifier.height(30.dp))
 
