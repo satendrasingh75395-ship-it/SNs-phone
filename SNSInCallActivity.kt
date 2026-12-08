@@ -35,6 +35,10 @@ class SNSInCallActivity : ComponentActivity() {
 @Composable
 fun CallScreen() {
     val call by SNSActiveCall.currentCall
+    
+    val waitingCall = SNSActiveCall.getRingingCall()
+    val otherCall = SNSActiveCall.getOtherCall()
+
     val context = androidx.compose.ui.platform.LocalContext.current
     val isMuted = SNSActiveCall.isMuted.value
     val audioRoute = SNSActiveCall.audioRoute.value
@@ -162,6 +166,52 @@ Text(
         if (call == null) {
             Text("No active call", color = Color.LightGray)
         } else {
+        
+if (waitingCall != null) {
+    Spacer(Modifier.height(20.dp))
+
+    Text(
+        "Incoming Second Call",
+        color = Color(0xFF00E676),
+        fontSize = 20.sp
+    )
+
+    Text(
+        waitingCall.details.handle?.schemeSpecificPart
+            ?: "Unknown Number",
+        color = Color.White,
+        fontSize = 22.sp
+    )
+
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Button(onClick = {
+            SNSInCallService.instance?.answerWaitingCall()
+        }) {
+            Text("Answer")
+        }
+
+        Button(
+            onClick = {
+                SNSInCallService.instance?.rejectWaitingCall()
+            },
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color.Red
+            )
+        ) {
+            Text("Reject")
+        }
+    }
+}
+
+if (otherCall != null && waitingCall == null) {
+    Button(onClick = {
+        SNSInCallService.instance?.switchCall()
+    }) {
+        Text("Switch Call")
+    }
+}
 
             if (isIncoming) {
                 Row(horizontalArrangement = Arrangement.spacedBy(15.dp)) {
