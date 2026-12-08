@@ -1,3 +1,4 @@
+
 package com.sns.phone
 
 import android.os.Bundle
@@ -31,14 +32,26 @@ class SNSInCallActivity : ComponentActivity() {
 
 @Composable
 fun CallScreen() {
+
     val call by SNSActiveCall.currentCall
 
-    var isOnHold by remember { mutableStateOf(false) }
+    var isOnHold by remember {
+        mutableStateOf(false)
+    }
 
-    val number = call?.details?.handle?.schemeSpecificPart
-        ?: "Unknown Number"
+    val number = call?.details?.handle
+        ?.schemeSpecificPart ?: "Unknown Number"
 
     val isIncoming = call?.state == Call.STATE_RINGING
+
+    val callStatus = when (call?.state) {
+        Call.STATE_RINGING -> "Incoming Call"
+        Call.STATE_DIALING -> "Dialing..."
+        Call.STATE_CONNECTING -> "Connecting..."
+        Call.STATE_ACTIVE -> "Call Connected"
+        Call.STATE_HOLDING -> "Call On Hold"
+        else -> "Call"
+    }
 
     Column(
         modifier = Modifier
@@ -48,13 +61,14 @@ fun CallScreen() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
+
         Text(
-            if (isIncoming) "Incoming Call" else "Calling",
+            callStatus,
             color = Color.White,
-            fontSize = 22.sp
+            fontSize = 23.sp
         )
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(25.dp))
 
         Text(
             number,
@@ -64,45 +78,63 @@ fun CallScreen() {
 
         Spacer(Modifier.height(50.dp))
 
-        if (isIncoming) {
-            Button(
-                onClick = {
-                    call?.answer(VideoProfile.STATE_AUDIO_ONLY)
-                },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF00A843)
-                )
-            ) {
-                Text("Answer")
-            }
-        }
+        if (call == null) {
 
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(25.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Button(
-                onClick = {
-                    if (isOnHold) {
-                        call?.unhold()
-                    } else {
-                        call?.hold()
-                    }
-                    isOnHold = !isOnHold
+            Text(
+                "No active call",
+                color = Color.LightGray
+            )
+
+        } else {
+
+            if (isIncoming) {
+                Button(
+                    onClick = {
+                        call?.answer(
+                            VideoProfile.STATE_AUDIO_ONLY
+                        )
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF00A843)
+                    )
+                ) {
+                    Text("Answer")
                 }
-            ) {
-                Text(if (isOnHold) "Resume" else "Hold")
+
+                Spacer(Modifier.height(15.dp))
             }
 
-            Button(
-                onClick = {
-                    call?.disconnect()
-                },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color.Red
-                )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("End Call")
+
+                Button(
+                    onClick = {
+                        if (isOnHold) {
+                            call?.unhold()
+                        } else {
+                            call?.hold()
+                        }
+
+                        isOnHold = !isOnHold
+                    }
+                ) {
+                    Text(
+                        if (isOnHold) "Resume" else "Hold"
+                    )
+                }
+
+                Button(
+                    onClick = {
+                        call?.disconnect()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.Red
+                    )
+                ) {
+                    Text("End Call")
+                }
             }
         }
     }
