@@ -182,7 +182,7 @@ fun PhoneMainScreen(
     var selectedTab by remember { mutableStateOf("Keypad") }
     var phoneNumber by remember { mutableStateOf("") }
     var searchText by remember { mutableStateOf("") }
-
+   var recentFilter by remember { mutableStateOf("All") }
     var contacts by remember { mutableStateOf(listOf<PhoneContact>()) }
     var recentCalls by remember { mutableStateOf(listOf<RecentCall>()) }
     var permissionMessage by remember { mutableStateOf("") }
@@ -731,85 +731,122 @@ fun PhoneMainScreen(
                         }
                     }
                 }
+           
+"Recent" -> {
+    Column(Modifier.fillMaxSize()) {
 
-                "Recent" -> {
-                    Column(Modifier.fillMaxSize()) {
+        Text(
+            "Recent Calls",
+            color = colors.onSurface,
+            fontSize = 26.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(12.dp)
+        )
+
+        Button(
+            onClick = {
+                if (
+                    ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.READ_CALL_LOG
+                    ) == PackageManager.PERMISSION_GRANTED
+                ) {
+                    loadRecentCalls()
+                } else {
+                    requestPhonePermissions()
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Refresh Call History")
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            listOf("All", "Incoming", "Outgoing", "Missed", "Rejected")
+                .forEach { filter ->
+                    FilterChip(
+                        selected = recentFilter == filter,
+                        onClick = { recentFilter = filter },
+                        label = { Text(filter) }
+                    )
+                }
+        }
+
+        val filteredCalls = recentCalls.filter {
+            recentFilter == "All" || it.type == recentFilter
+        }
+
+        if (filteredCalls.isEmpty()) {
+            Text(
+                "इस श्रेणी में कोई कॉल नहीं मिली। Permission दें या Refresh करें।",
+                color = colors.onSurface,
+                modifier = Modifier.padding(16.dp)
+            )
+        }
+
+        LazyColumn {
+            items(filteredCalls) { call ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 12.dp, horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = when (call.type) {
+                            "Missed" -> Icons.Filled.CallMissed
+                            "Incoming" -> Icons.Filled.CallReceived
+                            "Rejected" -> Icons.Filled.CallMissed
+                            else -> Icons.Filled.CallMade
+                        },
+                        contentDescription = call.type,
+                        tint = if (
+                            call.type == "Missed" ||
+                            call.type == "Rejected"
+                        ) Color.Red else colors.primary
+                    )
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(start = 12.dp)
+                    ) {
                         Text(
-                            "Recent Calls",
+                            call.name,
                             color = colors.onSurface,
-                            fontSize = 26.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(12.dp)
+                            fontWeight = FontWeight.Bold
                         )
+                        Text(call.number, color = colors.onSurface)
+                        Text(
+                            "${call.type} • ${call.date} • ${call.duration}",
+                            color = colors.onSurface.copy(alpha = 0.65f),
+                            fontSize = 11.sp
+                        )
+                    }
 
-                        Button(
-                            onClick = { loadRecentCalls() },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Refresh Call History")
-                        }
-
-                        if (recentCalls.isEmpty()) {
-                            Text(
-                                "Call History खाली है या Permission नहीं मिली है।",
-                                color = colors.onSurface,
-                                modifier = Modifier.padding(16.dp)
-                            )
-                        }
-
-                        LazyColumn {
-                            items(recentCalls) { call ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 12.dp, horizontal = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = when (call.type) {
-                                            "Missed" -> Icons.Filled.CallMissed
-                                            "Incoming" -> Icons.Filled.CallReceived
-                                            else -> Icons.Filled.CallMade
-                                        },
-                                        contentDescription = call.type,
-                                        tint = if (call.type == "Missed")
-                                            Color.Red else colors.primary
-                                    )
-
-                                    Column(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .padding(start = 12.dp)
-                                    ) {
-                                        Text(
-                                            call.name,
-                                            color = colors.onSurface,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Text(call.number, color = colors.onSurface)
-                                        Text(
-                                            "${call.type} • ${call.date} • ${call.duration}",
-                                            color = colors.onSurface.copy(alpha = 0.65f),
-                                            fontSize = 11.sp
-                                        )
-                                    }
-
-                                    IconButton(
-                                        onClick = { onCall(call.number) }
-                                    ) {
-                                        Icon(
-                                            Icons.Filled.Call,
-                                            contentDescription = "Call back",
-                                            tint = colors.primary
-                                        )
-                                    }
-                                }
-
-                                HorizontalDivider(color = colors.outline)
-                            }
-                        }
+                    IconButton(
+                        onClick = { onCall(call.number) }
+                    ) {
+                        Icon(
+                            Icons.Filled.Call,
+                            contentDescription = "Call back",
+                            tint = colors.primary
+                        )
                     }
                 }
+
+                HorizontalDivider(color = colors.outline)
+            }
+        }
+    }
+}
+
+
 
                 "Recording" -> PlaceholderPage(
                     "Call Recording",
