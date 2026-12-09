@@ -1,4 +1,3 @@
-
 package com.sns.phone
 
 import android.Manifest
@@ -734,7 +733,3 @@ fun colorsForWallpaper(): List<androidx.compose.ui.graphics.Color> = listOf(
     androidx.compose.ui.graphics.Color(0xFF7F1D1D),
     androidx.compose.ui.graphics.Color(0xFF27272A)
 )
-
-
-
-
