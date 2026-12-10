@@ -1,32 +1,47 @@
+
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Contacts -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+
+    <!-- Call History -->
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <uses-permission android:name="android.permission.WRITE_CALL_LOG" />
+
+    <!-- Calling -->
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+
+    <!-- Recording -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
+    <!-- SMS app opening -->
     <application
         android:allowBackup="false"
         android:label="SNS Phone"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:supportsRtl="true">
 
+        <!-- Main Phone Activity -->
         <activity
             android:name=".MainActivity"
             android:exported="true">
+
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+
             <intent-filter>
                 <action android:name="android.intent.action.DIAL" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="tel" />
             </intent-filter>
+
         </activity>
 
+        <!-- In Call Screen -->
         <activity
             android:name=".SNSInCallActivity"
             android:exported="false"
@@ -34,16 +49,22 @@
             android:showWhenLocked="true"
             android:turnScreenOn="true" />
 
+        <!-- In Call Service -->
         <service
             android:name=".SNSInCallService"
             android:permission="android.permission.BIND_INCALL_SERVICE"
             android:exported="true">
+
             <meta-data
                 android:name="android.telecom.IN_CALL_SERVICE_UI"
                 android:value="true" />
+
             <intent-filter>
                 <action android:name="android.telecom.InCallService" />
             </intent-filter>
+
         </service>
+
     </application>
+
 </manifest>
