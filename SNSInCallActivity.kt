@@ -1,5 +1,3 @@
-
-
 package com.sns.phone
 
 import android.os.Bundle
