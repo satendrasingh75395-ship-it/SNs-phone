@@ -1,5 +1,8 @@
 package com.sns.phone
-
+import android.telecom.TelecomManager
+import android.telecom.PhoneAccountHandle
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import android.Manifest
 import android.app.role.RoleManager
 import android.content.ContentUris
