@@ -2,7 +2,7 @@ package com.sns.phone
 
 import android.os.Bundle
 import android.telecom.Call
-import android.telecom.CallAudioState
+import android.telecom.VideoProfile
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -13,176 +13,318 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private val CallBg = Color(0xFF101820)
+private val CallCard = Color(0xFF202D38)
+private val CallGreen = Color(0xFF19B66A)
+private val CallRed = Color(0xFFE53945)
 
 class SNSInCallActivity : ComponentActivity() {
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
         setContent {
-            SNSCallScreen()
+            MaterialTheme {
+                SNSCallScreen(
+                    onFinish = { finish() }
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun SNSCallScreen() {
+private fun SNSCallScreen(onFinish: () -> Unit) {
     val call by SNSActiveCall.currentCall
-    val route by SNSActiveCall.route
-    val muted by SNSActiveCall.muted
 
-    var keypad by remember { mutableStateOf(false) }
+    var showKeypad by remember { mutableStateOf(false) }
+    var speaker by remember { mutableStateOf(false) }
+    var muted by remember { mutableStateOf(false) }
 
-    val number =
-        call?.details?.handle?.schemeSpecificPart ?: "Unknown number"
+    val name = call?.details?.handle
+        ?.schemeSpecificPart ?: "Unknown"
 
-    val status = when (call?.state) {
-        Call.STATE_RINGING -> "Incoming call"
-        Call.STATE_DIALING -> "Dialing"
-        Call.STATE_CONNECTING -> "Connecting"
-        Call.STATE_ACTIVE -> "Connected"
-        Call.STATE_HOLDING -> "On hold"
-        Call.STATE_DISCONNECTED -> "Call ended"
-        else -> "Phone"
+    val ringing = call?.state == Call.STATE_RINGING
+    val dialing = call?.state == Call.STATE_DIALING ||
+            call?.state == Call.STATE_CONNECTING
+    val holding = call?.state == Call.STATE_HOLDING
+
+    LaunchedEffect(call) {
+        if (call == null) onFinish()
     }
 
-    MaterialTheme(
-        colorScheme = darkColorScheme(
-            primary = Color(0xFFD59A63),
-            background = Color(0xFF171514),
-            surface = Color(0xFF292321)
-        )
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(CallBg)
+            .padding(horizontal = 24.dp, vertical = 30.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween
     ) {
+
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0xFF171514))
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                status,
-                color = Color(0xFFD59A63),
-                style = MaterialTheme.typography.titleLarge
+                "SNS PHONE",
+                color = Color.White,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold
             )
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(48.dp))
+
+            Box(
+                modifier = Modifier
+                    .size(112.dp)
+                    .background(CallCard, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    name.take(1).uppercase(),
+                    color = Color.White,
+                    fontSize = 42.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            Spacer(Modifier.height(22.dp))
 
             Text(
-                number,
+                name,
                 color = Color.White,
-                style = MaterialTheme.typography.headlineMedium
+                fontSize = 25.sp,
+                fontWeight = FontWeight.Bold
             )
 
-            Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(10.dp))
 
-            if (call?.state == Call.STATE_RINGING) {
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Button(
-                        onClick = {
-                            call?.let {
-                                SNSInCallService.instance?.answer(it)
-                            }
-                        }
-                    ) {
-                        Text("Answer")
-                    }
+            Text(
+                when {
+                    ringing -> "Incoming call"
+                    dialing -> "Calling..."
+                    holding -> "Call on hold"
+                    call?.state == Call.STATE_ACTIVE -> "Connected"
+                    else -> "Call"
+                },
+                color = Color.LightGray,
+                fontSize = 16.sp
+            )
+        }
 
-                    Button(
-                        onClick = {
-                            call?.let {
-                                SNSInCallService.instance?.reject(it)
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color.Red
-                        )
-                    ) {
-                        Text("Reject")
-                    }
-                }
-            } else if (call != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = {
-                            SNSInCallService.instance?.speaker(
-                                route != CallAudioState.ROUTE_SPEAKER
-                            )
-                        }
-                    ) {
-                        Text(
-                            if (route == CallAudioState.ROUTE_SPEAKER)
-                                "Speaker ON"
-                            else
-                                "Speaker"
-                        )
-                    }
-
-                    Button(
-                        onClick = {
-                            SNSInCallService.instance?.mute(!muted)
-                        }
-                    ) {
-                        Text(if (muted) "Unmute" else "Mute")
-                    }
-
-                    Button(
-                        onClick = {
-                            call?.let {
-                                SNSInCallService.instance?.hold(it)
-                            }
-                        }
-                    ) {
-                        Text(
-                            if (call?.state == Call.STATE_HOLDING)
-                                "Resume"
-                            else
-                                "Hold"
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(12.dp))
-
-                Button(onClick = { keypad = !keypad }) {
-                    Text(if (keypad) "Hide keypad" else "Keypad")
-                }
-
-                if (keypad) {
-                    listOf("123", "456", "789", "*0#").forEach { line ->
-                        Row(horizontalArrangement = Arrangement.Center) {
-                            line.forEach { ch ->
-                                FilledTonalButton(
-                                    onClick = {
-                                        call?.playDtmfTone(ch)
-                                        call?.stopDtmfTone()
-                                    },
-                                    modifier = Modifier
-                                        .padding(3.dp)
-                                        .size(58.dp),
-                                    shape = CircleShape
-                                ) {
-                                    Text(ch.toString())
-                                }
+        if (showKeypad) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                listOf("123", "456", "789", "*0#").forEach { row ->
+                    Row {
+                        row.forEach { digit ->
+                            Button(
+                                onClick = {
+                                    call?.playDtmfTone(digit)
+                                    call?.stopDtmfTone()
+                                },
+                                modifier = Modifier
+                                    .padding(5.dp)
+                                    .size(65.dp),
+                                shape = CircleShape,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = CallCard
+                                )
+                            ) {
+                                Text(
+                                    digit.toString(),
+                                    color = Color.White,
+                                    fontSize = 22.sp
+                                )
                             }
                         }
                     }
                 }
-
-                Spacer(Modifier.height(24.dp))
-
-                Button(
-                    onClick = { call?.disconnect() },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFB3261E)
-                    )
+            }
+        } else {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(22.dp)
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(25.dp)
                 ) {
-                    Text("End Call")
+                    CallControl(
+                        "Mute",
+                        muted,
+                        { muted = !muted
+                            InCallServiceAction.mute(muted)
+                        }
+                    )
+                    CallControl(
+                        "Keypad",
+                        false,
+                        { showKeypad = true }
+                    )
+                    CallControl(
+                        "Speaker",
+                        speaker,
+                        { speaker = !speaker
+                            InCallServiceAction.speaker(speaker)
+                        }
+                    )
                 }
-            } else {
-                Text("No active call", color = Color.White)
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(25.dp)
+                ) {
+                    CallControl(
+                        "Hold",
+                        holding,
+                        {
+                            call?.let {
+                                InCallServiceAction.hold(it)
+                            }
+                        }
+                    )
+                    CallControl(
+                        "Bluetooth",
+                        false,
+                        {
+                            InCallServiceAction.speaker(true)
+                        }
+                    )
+                    CallControl(
+                        "Add call",
+                        false,
+                        { }
+                    )
+                }
             }
         }
+
+        if (showKeypad) {
+            TextButton(
+                onClick = { showKeypad = false }
+            ) {
+                Text("Hide Keypad", color = Color.White)
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (ringing) {
+                ActionButton(
+                    "Reject",
+                    CallRed
+                ) {
+                    call?.let { InCallServiceAction.reject(it) }
+                    onFinish()
+                }
+
+                ActionButton(
+                    "Answer",
+                    CallGreen
+                ) {
+                    call?.let { InCallServiceAction.answer(it) }
+                }
+            } else {
+                ActionButton(
+                    "End Call",
+                    CallRed
+                ) {
+                    call?.disconnect()
+                    onFinish()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CallControl(
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Button(
+            onClick = onClick,
+            modifier = Modifier.size(66.dp),
+            shape = CircleShape,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (active) CallGreen else CallCard
+            )
+        ) {
+            Text(
+                when (label) {
+                    "Mute" -> "M"
+                    "Keypad" -> "⌗"
+                    "Speaker" -> "S"
+                    "Hold" -> "Ⅱ"
+                    "Bluetooth" -> "B"
+                    else -> "+"
+                },
+                color = Color.White,
+                fontSize = 22.sp
+            )
+        }
+
+        Spacer(Modifier.height(7.dp))
+
+        Text(
+            label,
+            color = Color.White,
+            fontSize = 12.sp
+        )
+    }
+}
+
+@Composable
+private fun ActionButton(
+    label: String,
+    color: Color,
+    onClick: () -> Unit
+) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier
+            .height(58.dp)
+            .width(125.dp),
+        shape = CircleShape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = color
+        )
+    ) {
+        Text(
+            label,
+            color = Color.White,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+private object InCallServiceAction {
+    fun mute(on: Boolean) {
+        SNSInCallService.instance?.mute(on)
+    }
+
+    fun speaker(on: Boolean) {
+        SNSInCallService.instance?.speaker(on)
+    }
+
+    fun hold(call: Call) {
+        SNSInCallService.instance?.hold(call)
+    }
+
+    fun answer(call: Call) {
+        SNSInCallService.instance?.answer(call)
+    }
+
+    fun reject(call: Call) {
+        SNSInCallService.instance?.reject(call)
     }
 }
