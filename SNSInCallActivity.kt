@@ -7,11 +7,11 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
-import android.provider.ContactsContract
 import android.telecom.Call
 import android.telecom.TelecomManager
 import android.telecom.VideoProfile
 import android.widget.Toast
+import android.provider.ContactsContract
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 private val CallBg = Color(0xFF101820)
 private val CallCard = Color(0xFF202D38)
@@ -43,8 +42,14 @@ private val CallBlue = Color(0xFF27A9E8)
 private val CallRed = Color(0xFFE53945)
 
 class SNSInCallActivity : ComponentActivity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        if (android.os.Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        }
 
         setContent {
             MaterialTheme {
@@ -63,55 +68,34 @@ private fun SNSCallScreen(
     onFinish: () -> Unit
 ) {
     val call by SNSActiveCall.currentCall
+    val callState by SNSActiveCall.callState
+    val callEnded by SNSActiveCall.callEnded
 
-    var lastNumber by remember { mutableStateOf("") }
-    var ended by remember { mutableStateOf(false) }
+    var lastNumber by remember {
+        mutableStateOf(SNSActiveCall.lastNumber.value)
+    }
+
     var showKeypad by remember { mutableStateOf(false) }
-    var speaker by remember { mutableStateOf(false) }
-    var muted by remember { mutableStateOf(false) }
     var showTagDialog by remember { mutableStateOf(false) }
     var tagText by remember { mutableStateOf("") }
 
-    val scope = rememberCoroutineScope()
+    val number =
+        call?.details?.handle?.schemeSpecificPart
+            ?: SNSActiveCall.lastNumber.value
+            ?: lastNumber
 
-    val currentNumber =
-        call?.details?.handle?.schemeSpecificPart ?: ""
-
-    LaunchedEffect(currentNumber) {
-        if (currentNumber.isNotBlank()) {
-            lastNumber = currentNumber
-        }
+    LaunchedEffect(number) {
+        if (number.isNotBlank()) lastNumber = number
     }
 
-    // Call खत्म होने के बाद Call Ended स्क्रीन 5 सेकंड दिखेगी।
-    LaunchedEffect(call) {
-        if (call != null) {
-            val activeCall = call
-
-            while (
-                activeCall != null &&
-                activeCall.state != Call.STATE_DISCONNECTED &&
-                SNSActiveCall.currentCall.value != null
-            ) {
-                delay(150)
-            }
-
-            ended = true
+    LaunchedEffect(callEnded) {
+        if (callEnded) {
             delay(5000)
             onFinish()
-        } else {
-            delay(1000)
-
-            if (lastNumber.isNotBlank()) {
-                ended = true
-                delay(5000)
-            }
-
-            onFinish()
         }
     }
 
-    if (ended) {
+    if (callEnded) {
         CallEndedScreen(
             context = context,
             number = lastNumber,
@@ -121,12 +105,8 @@ private fun SNSCallScreen(
 
         if (showTagDialog) {
             AlertDialog(
-                onDismissRequest = {
-                    showTagDialog = false
-                },
-                title = {
-                    Text("Add tag")
-                },
+                onDismissRequest = { showTagDialog = false },
+                title = { Text("Add tag") },
                 text = {
                     OutlinedTextField(
                         value = tagText,
@@ -142,45 +122,35 @@ private fun SNSCallScreen(
                                 "sns_phone",
                                 Context.MODE_PRIVATE
                             ).edit()
-                                .putString(
-                                    "tag_$lastNumber",
-                                    tagText
-                                )
+                                .putString("tag_$lastNumber", tagText)
                                 .apply()
 
                             showTagDialog = false
-
                             Toast.makeText(
                                 context,
                                 "Tag saved",
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
-                    ) {
-                        Text("Save")
-                    }
+                    ) { Text("Save") }
                 },
                 dismissButton = {
                     TextButton(
-                        onClick = {
-                            showTagDialog = false
-                        }
-                    ) {
-                        Text("Cancel")
-                    }
+                        onClick = { showTagDialog = false }
+                    ) { Text("Cancel") }
                 }
             )
         }
-
         return
     }
 
-    val ringing = call?.state == Call.STATE_RINGING
+    val ringing = callState == Call.STATE_RINGING
     val dialing =
-        call?.state == Call.STATE_DIALING ||
-        call?.state == Call.STATE_CONNECTING
+        callState == Call.STATE_DIALING ||
+        callState == Call.STATE_CONNECTING
 
-    val holding = call?.state == Call.STATE_HOLDING
+    val holding = callState == Call.STATE_HOLDING
+    val active = callState == Call.STATE_ACTIVE
 
     Column(
         modifier = Modifier
@@ -209,7 +179,7 @@ private fun SNSCallScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    (currentNumber.firstOrNull() ?: '?').toString(),
+                    (number.firstOrNull() ?: '?').toString(),
                     color = Color.White,
                     fontSize = 42.sp
                 )
@@ -218,7 +188,7 @@ private fun SNSCallScreen(
             Spacer(Modifier.height(22.dp))
 
             Text(
-                currentNumber.ifBlank { "Unknown" },
+                number.ifBlank { "Unknown" },
                 color = Color.White,
                 fontSize = 25.sp,
                 fontWeight = FontWeight.Bold
@@ -231,7 +201,8 @@ private fun SNSCallScreen(
                     ringing -> "Incoming call"
                     dialing -> "Calling..."
                     holding -> "Call on hold"
-                    else -> "Connected"
+                    active -> "Connected"
+                    else -> "Connecting..."
                 },
                 color = Color.LightGray,
                 fontSize = 17.sp
@@ -252,11 +223,9 @@ private fun SNSCallScreen(
                         row.forEach { digit ->
                             TextButton(
                                 onClick = {
-                                    call?.playDtmfTone(digit)
-
-                                    scope.launch {
-                                        delay(180)
-                                        call?.stopDtmfTone()
+                                    call?.let {
+                                        SNSInCallService.instance
+                                            ?.sendDtmf(it, digit)
                                     }
                                 },
                                 modifier = Modifier.size(65.dp)
@@ -272,14 +241,9 @@ private fun SNSCallScreen(
                 }
 
                 TextButton(
-                    onClick = {
-                        showKeypad = false
-                    }
+                    onClick = { showKeypad = false }
                 ) {
-                    Text(
-                        "Hide keypad",
-                        color = Color.White
-                    )
+                    Text("Hide keypad", color = Color.White)
                 }
             }
         } else {
@@ -288,18 +252,23 @@ private fun SNSCallScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
-                    ActiveControl("Mute", muted) {
-                        muted = !muted
-                        InCallServiceAction.mute(muted)
+                    ActiveControl("Mute", SNSActiveCall.muted.value) {
+                        SNSInCallService.instance?.mute(
+                            !SNSActiveCall.muted.value
+                        )
                     }
 
                     ActiveControl("Keypad", false) {
                         showKeypad = true
                     }
 
-                    ActiveControl("Speaker", speaker) {
-                        speaker = !speaker
-                        InCallServiceAction.speaker(speaker)
+                    ActiveControl(
+                        "Speaker",
+                        SNSActiveCall.isSpeakerOn.value
+                    ) {
+                        SNSInCallService.instance?.speaker(
+                            !SNSActiveCall.isSpeakerOn.value
+                        )
                     }
                 }
 
@@ -311,7 +280,7 @@ private fun SNSCallScreen(
                 ) {
                     ActiveControl("Hold", holding) {
                         call?.let {
-                            InCallServiceAction.hold(it)
+                            SNSInCallService.instance?.hold(it)
                         }
                     }
 
@@ -347,19 +316,21 @@ private fun SNSCallScreen(
             ) {
                 ActionCircle("Decline", CallRed) {
                     call?.let {
-                        InCallServiceAction.reject(it)
+                        SNSInCallService.instance?.reject(it)
                     }
                 }
 
                 ActionCircle("Answer", CallGreen) {
                     call?.let {
-                        InCallServiceAction.answer(it)
+                        SNSInCallService.instance?.answer(it)
                     }
                 }
             }
         } else {
             ActionCircle("End call", CallRed) {
-                call?.disconnect()
+                call?.let {
+                    SNSInCallService.instance?.endCall(it)
+                }
             }
         }
     }
@@ -381,31 +352,11 @@ private fun CallEndedScreen(
     ) {
         Spacer(Modifier.height(18.dp))
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                "▣",
-                color = Color(0xFF4285D4),
-                fontSize = 18.sp
-            )
-
-            Spacer(Modifier.width(7.dp))
-
-            Text(
-                "☎",
-                color = Color(0xFFB84B4B),
-                fontSize = 17.sp
-            )
-
-            Spacer(Modifier.width(7.dp))
-
-            Text(
-                "Call ended",
-                color = Color(0xFFB84B4B),
-                fontSize = 17.sp
-            )
-        }
+        Text(
+            "Call ended",
+            color = Color(0xFFB84B4B),
+            fontSize = 18.sp
+        )
 
         Spacer(Modifier.height(60.dp))
 
@@ -420,24 +371,12 @@ private fun CallEndedScreen(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
+            horizontalArrangement = Arrangement.SpaceEvenly
         ) {
-            EndAction(
-                icon = {
-                    Icon(
-                        Icons.Default.Block,
-                        contentDescription = "Block",
-                        modifier = Modifier.size(28.dp)
-                    )
-                },
-                label = "Block"
-            ) {
+            EndAction("Block") {
                 try {
                     context.startActivity(
-                        Intent(
-                            "android.settings.MANAGE_BLOCKED_NUMBERS"
-                        )
+                        Intent("android.settings.MANAGE_BLOCKED_NUMBERS")
                     )
                 } catch (_: Exception) {
                     Toast.makeText(
@@ -448,30 +387,18 @@ private fun CallEndedScreen(
                 }
             }
 
-            EndAction(
-                icon = {
-                    Icon(
-                        Icons.Default.PersonAdd,
-                        contentDescription = "Add to Contacts",
-                        modifier = Modifier.size(28.dp)
-                    )
-                },
-                label = "Add to\nContacts"
-            ) {
+            EndAction("Add to Contacts") {
                 try {
                     val intent = Intent(
                         Intent.ACTION_INSERT,
                         ContactsContract.Contacts.CONTENT_URI
-                    )
-
-                    intent.type =
-                        ContactsContract.Contacts.CONTENT_TYPE
-
-                    intent.putExtra(
-                        ContactsContract.Intents.Insert.PHONE,
-                        number
-                    )
-
+                    ).apply {
+                        type = ContactsContract.Contacts.CONTENT_TYPE
+                        putExtra(
+                            ContactsContract.Intents.Insert.PHONE,
+                            number
+                        )
+                    }
                     context.startActivity(intent)
                 } catch (_: Exception) {
                     Toast.makeText(
@@ -482,17 +409,7 @@ private fun CallEndedScreen(
                 }
             }
 
-            EndAction(
-                icon = {
-                    Icon(
-                        Icons.Default.Label,
-                        contentDescription = "Add tag",
-                        modifier = Modifier.size(28.dp)
-                    )
-                },
-                label = "Add tag",
-                onClick = onTag
-            )
+            EndAction("Add tag", onTag)
         }
 
         Spacer(Modifier.height(45.dp))
@@ -501,30 +418,12 @@ private fun CallEndedScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
-            EndRoundButton(
-                icon = {
-                    Icon(
-                        Icons.Default.Call,
-                        contentDescription = "Call",
-                        modifier = Modifier.size(30.dp)
-                    )
-                },
-                color = CallGreen
-            ) {
+            EndRoundButton(CallGreen, "Call") {
                 startCall(context, number, false)
                 onFinish()
             }
 
-            EndRoundButton(
-                icon = {
-                    Icon(
-                        Icons.Default.Message,
-                        contentDescription = "Message",
-                        modifier = Modifier.size(30.dp)
-                    )
-                },
-                color = CallBlue
-            ) {
+            EndRoundButton(CallBlue, "Message") {
                 try {
                     context.startActivity(
                         Intent(
@@ -542,16 +441,7 @@ private fun CallEndedScreen(
                 }
             }
 
-            EndRoundButton(
-                icon = {
-                    Icon(
-                        Icons.Default.Videocam,
-                        contentDescription = "Video call",
-                        modifier = Modifier.size(30.dp)
-                    )
-                },
-                color = CallGreen
-            ) {
+            EndRoundButton(CallGreen, "Video") {
                 startCall(context, number, true)
                 onFinish()
             }
@@ -575,8 +465,7 @@ private fun startCall(
         ) == PackageManager.PERMISSION_GRANTED
 
     val intent = Intent(
-        if (hasPermission) Intent.ACTION_CALL
-        else Intent.ACTION_DIAL,
+        if (hasPermission) Intent.ACTION_CALL else Intent.ACTION_DIAL,
         Uri.fromParts("tel", number, null)
     )
 
@@ -587,9 +476,9 @@ private fun startCall(
         )
     }
 
-    try {
+    runCatching {
         context.startActivity(intent)
-    } catch (_: Exception) {
+    }.onFailure {
         Toast.makeText(
             context,
             "Unable to start call",
@@ -600,49 +489,30 @@ private fun startCall(
 
 @Composable
 private fun EndAction(
-    icon: @Composable () -> Unit,
     label: String,
     onClick: () -> Unit
 ) {
     TextButton(onClick = onClick) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box(
-                modifier = Modifier.size(32.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                icon()
-            }
-
-            Spacer(Modifier.height(7.dp))
-
-            Text(
-                label,
-                color = Color.DarkGray,
-                fontSize = 13.sp,
-                lineHeight = 17.sp
-            )
-        }
+        Text(label, color = Color.DarkGray)
     }
 }
 
 @Composable
 private fun EndRoundButton(
-    icon: @Composable () -> Unit,
     color: Color,
+    label: String,
     onClick: () -> Unit
 ) {
     Button(
         onClick = onClick,
-        modifier = Modifier.size(62.dp),
+        modifier = Modifier.size(65.dp),
         shape = CircleShape,
         colors = ButtonDefaults.buttonColors(
             containerColor = color
         ),
         contentPadding = PaddingValues(0.dp)
     ) {
-        icon()
+        Text(label.take(1), color = Color.White, fontSize = 22.sp)
     }
 }
 
@@ -652,33 +522,21 @@ private fun ActiveControl(
     active: Boolean,
     onClick: () -> Unit
 ) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
         FilledTonalButton(
             onClick = onClick,
             modifier = Modifier.size(62.dp),
             shape = CircleShape,
             colors = ButtonDefaults.filledTonalButtonColors(
-                containerColor =
-                    if (active) CallGreen else CallCard
+                containerColor = if (active) CallGreen else CallCard
             ),
             contentPadding = PaddingValues(0.dp)
         ) {
-            Text(
-                label.take(1),
-                color = Color.White,
-                fontSize = 22.sp
-            )
+            Text(label.take(1), color = Color.White, fontSize = 22.sp)
         }
 
         Spacer(Modifier.height(6.dp))
-
-        Text(
-            label,
-            color = Color.White,
-            fontSize = 12.sp
-        )
+        Text(label, color = Color.White, fontSize = 12.sp)
     }
 }
 
@@ -688,9 +546,7 @@ private fun ActionCircle(
     color: Color,
     onClick: () -> Unit
 ) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Button(
             onClick = onClick,
             modifier = Modifier.size(70.dp),
@@ -706,31 +562,7 @@ private fun ActionCircle(
             )
         }
 
-        Text(
-            label,
-            color = Color.White
-        )
+        Text(label, color = Color.White)
     }
 }
 
-private object InCallServiceAction {
-    fun mute(on: Boolean) {
-        SNSInCallService.instance?.mute(on)
-    }
-
-    fun speaker(on: Boolean) {
-        SNSInCallService.instance?.speaker(on)
-    }
-
-    fun hold(call: Call) {
-        SNSInCallService.instance?.hold(call)
-    }
-
-    fun answer(call: Call) {
-        SNSInCallService.instance?.answer(call)
-    }
-
-    fun reject(call: Call) {
-        SNSInCallService.instance?.reject(call)
-    }
-}
