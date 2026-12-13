@@ -1,3 +1,4 @@
+
 package com.sns.phone
 
 import android.telecom.Call
@@ -51,7 +52,6 @@ class SNSInCallService : InCallService() {
         }
 
         val callback = object : Call.Callback() {
-
             override fun onStateChanged(
                 call: Call,
                 state: Int
@@ -72,7 +72,6 @@ class SNSInCallService : InCallService() {
     }
 
     private fun removeCall(call: Call) {
-
         callbacks.remove(call)?.let {
             runCatching {
                 call.unregisterCallback(it)
@@ -97,8 +96,7 @@ class SNSInCallService : InCallService() {
     ) {
         super.onCallAudioStateChanged(audioState)
 
-        SNSActiveCall.route.value =
-            audioState.route
+        SNSActiveCall.route.value = audioState.route
 
         SNSActiveCall.supportedRoutes.value =
             audioState.supportedRouteMask
@@ -108,7 +106,6 @@ class SNSInCallService : InCallService() {
     }
 
     fun speaker(on: Boolean) {
-
         val targetRoute =
             if (on) {
                 CallAudioState.ROUTE_SPEAKER
@@ -124,7 +121,6 @@ class SNSInCallService : InCallService() {
     }
 
     fun mute(on: Boolean) {
-
         runCatching {
             setMuted(on)
             SNSActiveCall.muted.value = on
@@ -132,18 +128,14 @@ class SNSInCallService : InCallService() {
     }
 
     fun answer(call: Call) {
-
         if (call.state == Call.STATE_RINGING) {
             runCatching {
-                call.answer(
-                    VideoProfile.STATE_AUDIO_ONLY
-                )
+                call.answer(VideoProfile.STATE_AUDIO_ONLY)
             }
         }
     }
 
     fun reject(call: Call) {
-
         if (call.state == Call.STATE_RINGING) {
             runCatching {
                 call.reject(false, null)
@@ -152,7 +144,6 @@ class SNSInCallService : InCallService() {
     }
 
     fun hold(call: Call) {
-
         runCatching {
             when (call.state) {
                 Call.STATE_ACTIVE -> call.hold()
@@ -171,7 +162,11 @@ class SNSInCallService : InCallService() {
         call: Call,
         digit: Char
     ) {
-        if (digit in '0'..'9' || digit == '*' || digit == '#') {
+        if (
+            digit in '0'..'9' ||
+            digit == '*' ||
+            digit == '#'
+        ) {
             runCatching {
                 call.playDtmfTone(digit)
             }
@@ -185,7 +180,6 @@ class SNSInCallService : InCallService() {
     }
 
     override fun onDestroy() {
-
         callbacks.forEach { (call, callback) ->
             runCatching {
                 call.unregisterCallback(callback)
