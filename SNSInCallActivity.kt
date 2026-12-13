@@ -1,4 +1,3 @@
-
 package com.sns.phone
 
 import android.Manifest
@@ -565,4 +564,3 @@ private fun ActionCircle(
         Text(label, color = Color.White)
     }
 }
-
