@@ -1137,7 +1137,6 @@ private fun ContactCard(
         }
     }
 }
-
 @Composable
 private fun CallCard(
     row: SNSCallRow,
