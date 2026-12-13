@@ -1,4 +1,3 @@
-
 package com.sns.phone
 
 import android.telecom.TelecomManager
@@ -1137,6 +1136,7 @@ private fun ContactCard(
         }
     }
 }
+
 @Composable
 private fun CallCard(
     row: SNSCallRow,
@@ -1269,6 +1269,7 @@ private fun CallCard(
         }
     }
 }
+
 private fun callType(type: Int) = when (type) {
     CallLog.Calls.INCOMING_TYPE -> "Incoming"
     CallLog.Calls.OUTGOING_TYPE -> "Outgoing"
