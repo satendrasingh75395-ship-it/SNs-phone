@@ -1183,10 +1183,11 @@ private fun CallCard(
                 .padding(start = 18.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                "📞",
-                color = Color(0xFFB9F6CA),
-                style = MaterialTheme.typography.headlineMedium
+            Icon(
+                imageVector = Icons.Default.Call,
+                contentDescription = "Call",
+                tint = Color(0xFFB9F6CA),
+                modifier = Modifier.size(28.dp)
             )
 
             Text(
@@ -1238,10 +1239,7 @@ private fun CallCard(
                         .weight(1f)
                         .padding(start = 12.dp)
                 ) {
-                    Text(
-                        row.name,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Text(row.name, fontWeight = FontWeight.Bold)
 
                     Text(
                         row.number,
@@ -1257,11 +1255,12 @@ private fun CallCard(
                     )
                 }
 
-                TextButton(onClick = call) {
-                    Text(
-                        "📞",
-                        color = Color(0xFFB9F6CA),
-                        fontSize = 26.sp
+                IconButton(onClick = call) {
+                    Icon(
+                        imageVector = Icons.Default.Call,
+                        contentDescription = "Call",
+                        tint = Color(0xFFB9F6CA),
+                        modifier = Modifier.size(26.dp)
                     )
                 }
             }
