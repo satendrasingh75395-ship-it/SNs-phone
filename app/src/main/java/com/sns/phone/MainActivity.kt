@@ -1269,7 +1269,6 @@ private fun CallCard(
         }
     }
 }
-
 private fun callType(type: Int) = when (type) {
     CallLog.Calls.INCOMING_TYPE -> "Incoming"
     CallLog.Calls.OUTGOING_TYPE -> "Outgoing"
