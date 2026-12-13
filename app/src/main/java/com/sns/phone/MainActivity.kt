@@ -1,14 +1,6 @@
 
 package com.sns.phone
 
-import androidx.compose.ui.draw.clip
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Call
-import androidx.compose.material3.Icon
-import android.telecom.TelecomManager
-import android.telecom.PhoneAccountHandle
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.ui.input.pointer.pointerInput
 import android.Manifest
 import android.app.role.RoleManager
 import android.content.ContentUris
@@ -23,22 +15,31 @@ import android.os.Bundle
 import android.provider.CallLog
 import android.provider.ContactsContract
 import android.provider.Settings
+import android.telecom.TelecomManager
+import android.telecom.PhoneAccountHandle
+import android.telecom.VideoProfile
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -46,7 +47,6 @@ import androidx.core.content.ContextCompat
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
-import androidx.compose.ui.graphics.graphicsLayer
 
 private val Cream = Color(0xFFFFF1E9)
 private val Peach = Color(0xFFF4D7CC)
@@ -123,9 +123,9 @@ private fun SNSPhoneApp() {
             color = scheme.background
         ) {
             SNSHome(
-                dark,
-                theme,
-                {
+                dark = dark,
+                theme = theme,
+                onTheme = {
                     theme = it
                     prefs.edit().putString("theme", it).apply()
                 }
@@ -141,39 +141,35 @@ private fun SNSHome(
     onTheme: (String) -> Unit
 ) {
     val context = LocalContext.current
-
     val prefs = remember {
         context.getSharedPreferences("sns_phone", Context.MODE_PRIVATE)
     }
 
-    // SIM preference saved on this phone
     var simPreference by remember {
-        mutableStateOf(
-            prefs.getString("sim_preference", "SIM1") ?: "SIM1"
-        )
+        mutableStateOf(prefs.getString("sim_preference", "SIM1") ?: "SIM1")
     }
-
-    var pendingSimNumber by remember {
-        mutableStateOf<String?>(null)
-    }
+    var pendingSimNumber by remember { mutableStateOf<String?>(null) }
 
     val telecom = remember {
         context.getSystemService(Context.TELECOM_SERVICE) as TelecomManager
     }
-
     val simAccounts = remember {
-        runCatching {
-            telecom.callCapablePhoneAccounts
-        }.getOrDefault(emptyList())
+        runCatching { telecom.callCapablePhoneAccounts }
+            .getOrDefault(emptyList())
     }
 
-    var page by remember { mutableStateOf("Home") }
+    var page by remember { mutableStateOf("Recents") }
     var search by remember { mutableStateOf("") }
     var dial by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("All") }
+    var showFilter by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
     var calls by remember { mutableStateOf(emptyList<SNSCallRow>()) }
     var contacts by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
+    var selectedCall by remember { mutableStateOf<SNSCallRow?>(null) }
     var note by remember { mutableStateOf("") }
+    var tagText by remember { mutableStateOf("") }
+    var showTagDialog by remember { mutableStateOf(false) }
     var consent by remember { mutableStateOf(false) }
     var autoRec by remember { mutableStateOf(false) }
     var recording by remember { mutableStateOf(false) }
@@ -183,6 +179,12 @@ private fun SNSHome(
     var playing by remember { mutableStateOf<String?>(null) }
     var files by remember { mutableStateOf(emptyList<File>()) }
     var confirmAll by remember { mutableStateOf(false) }
+    var callBackground by remember {
+        mutableStateOf(prefs.getString("call_background", "Default") ?: "Default")
+    }
+    var customBackground by remember {
+        mutableStateOf(prefs.getString("custom_call_background", "") ?: "")
+    }
 
     val dir = remember {
         File(context.getExternalFilesDir(null), "SNSRecordings").apply {
@@ -190,11 +192,23 @@ private fun SNSHome(
         }
     }
 
+    val photoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            customBackground = uri.toString()
+            callBackground = "Custom"
+            prefs.edit()
+                .putString("custom_call_background", customBackground)
+                .putString("call_background", "Custom")
+                .apply()
+            note = "Custom call background चुना गया।"
+        }
+    }
+
     fun granted(p: String) =
-        ContextCompat.checkSelfPermission(
-            context,
-            p
-        ) == PackageManager.PERMISSION_GRANTED
+        ContextCompat.checkSelfPermission(context, p) ==
+            PackageManager.PERMISSION_GRANTED
 
     fun refreshFiles() {
         files = dir.listFiles()
@@ -205,7 +219,6 @@ private fun SNSHome(
 
     fun refreshCalls() {
         val out = mutableListOf<SNSCallRow>()
-
         if (granted(Manifest.permission.READ_CALL_LOG)) {
             runCatching {
                 context.contentResolver.query(
@@ -218,8 +231,7 @@ private fun SNSHome(
                         CallLog.Calls.DATE,
                         CallLog.Calls.DURATION
                     ),
-                    null,
-                    null,
+                    null, null,
                     "${CallLog.Calls.DATE} DESC"
                 )?.use { c ->
                     while (c.moveToNext()) {
@@ -237,13 +249,11 @@ private fun SNSHome(
                 }
             }
         }
-
         calls = out
     }
 
     fun refreshContacts() {
         val out = mutableListOf<Pair<String, String>>()
-
         if (granted(Manifest.permission.READ_CONTACTS)) {
             runCatching {
                 context.contentResolver.query(
@@ -252,8 +262,7 @@ private fun SNSHome(
                         ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
                         ContactsContract.CommonDataKinds.Phone.NUMBER
                     ),
-                    null,
-                    null,
+                    null, null,
                     "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} ASC"
                 )?.use { c ->
                     while (c.moveToNext()) {
@@ -265,17 +274,15 @@ private fun SNSHome(
                 }
             }
         }
-
         contacts = out
     }
 
-    val permissions =
-        rememberLauncherForActivityResult(
-            ActivityResultContracts.RequestMultiplePermissions()
-        ) {
-            refreshCalls()
-            refreshContacts()
-        }
+    val permissions = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        refreshCalls()
+        refreshContacts()
+    }
 
     LaunchedEffect(Unit) {
         permissions.launch(
@@ -287,52 +294,38 @@ private fun SNSHome(
                 Manifest.permission.RECORD_AUDIO
             )
         )
+        refreshCalls()
+        refreshContacts()
         refreshFiles()
     }
 
-    // Starts a call using the selected SIM account
-    fun launchCall(
-        n: String,
-        account: PhoneAccountHandle? = null
-    ) {
+    fun launchCall(n: String, account: PhoneAccountHandle? = null) {
         if (n.isBlank()) return
-
-        val action = if (
-            granted(Manifest.permission.CALL_PHONE)
-        ) {
+        val action = if (granted(Manifest.permission.CALL_PHONE)) {
             Intent.ACTION_CALL
         } else {
             Intent.ACTION_DIAL
         }
-
         runCatching {
-            val intent = Intent(
-                action,
-                Uri.parse("tel:${Uri.encode(n)}")
-            )
-
+            val intent = Intent(action, Uri.parse("tel:${Uri.encode(n)}"))
             if (account != null) {
                 intent.putExtra(
                     TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE,
                     account
                 )
             }
-
             context.startActivity(intent)
         }.onFailure {
             note = "Call शुरू नहीं हुई।"
         }
     }
 
-    // Uses SIM1, SIM2 or asks every time
     fun makeCall(n: String) {
         if (n.isBlank()) return
-
         if (simAccounts.size < 2) {
             launchCall(n, simAccounts.firstOrNull())
             return
         }
-
         when (simPreference) {
             "SIM1" -> launchCall(n, simAccounts[0])
             "SIM2" -> launchCall(n, simAccounts[1])
@@ -340,10 +333,26 @@ private fun SNSHome(
         }
     }
 
-    // Opens the default SMS application
+    fun makeVideoCall(n: String) {
+        if (n.isBlank()) return
+        runCatching {
+            val intent = Intent(
+                Intent.ACTION_CALL,
+                Uri.parse("tel:${Uri.encode(n)}")
+            ).apply {
+                putExtra(
+                    TelecomManager.EXTRA_START_CALL_WITH_VIDEO_STATE,
+                    VideoProfile.STATE_BIDIRECTIONAL
+                )
+            }
+            context.startActivity(intent)
+        }.onFailure {
+            note = "Video Call उपलब्ध नहीं है या फोन ने अनुमति नहीं दी।"
+        }
+    }
+
     fun sendMessage(n: String) {
         if (n.isBlank()) return
-
         runCatching {
             context.startActivity(
                 Intent(
@@ -358,15 +367,11 @@ private fun SNSHome(
 
     fun saveNumber(n: String) {
         if (n.isBlank()) return
-
         runCatching {
             context.startActivity(
                 Intent(Intent.ACTION_INSERT).apply {
                     type = ContactsContract.RawContacts.CONTENT_TYPE
-                    putExtra(
-                        ContactsContract.Intents.Insert.PHONE,
-                        n
-                    )
+                    putExtra(ContactsContract.Intents.Insert.PHONE, n)
                 }
             )
         }.onFailure {
@@ -377,15 +382,11 @@ private fun SNSHome(
     fun deleteCall(row: SNSCallRow) {
         runCatching {
             context.contentResolver.delete(
-                ContentUris.withAppendedId(
-                    CallLog.Calls.CONTENT_URI,
-                    row.id
-                ),
-                null,
-                null
+                ContentUris.withAppendedId(CallLog.Calls.CONTENT_URI, row.id),
+                null, null
             )
             refreshCalls()
-            note = "Delete अनुरोध भेजा गया; Android इसे रोक सकता है।"
+            note = "Call Log delete अनुरोध भेजा गया।"
         }.onFailure {
             note = "Android ने Call Log delete करने की अनुमति नहीं दी।"
         }
@@ -397,33 +398,23 @@ private fun SNSHome(
             page = "Settings"
             return
         }
-
         if (!granted(Manifest.permission.RECORD_AUDIO)) {
-            permissions.launch(
-                arrayOf(Manifest.permission.RECORD_AUDIO)
-            )
+            permissions.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
             return
         }
-
         runCatching {
-            val f = File(
-                dir,
-                "SNS_${System.currentTimeMillis()}.m4a"
-            )
-
+            val f = File(dir, "SNS_${System.currentTimeMillis()}.m4a")
             val r = if (Build.VERSION.SDK_INT >= 31) {
                 MediaRecorder(context)
             } else {
                 MediaRecorder()
             }
-
             r.setAudioSource(MediaRecorder.AudioSource.MIC)
             r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
             r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
             r.setOutputFile(f.absolutePath)
             r.prepare()
             r.start()
-
             recorder = r
             recording = true
             paused = false
@@ -434,16 +425,9 @@ private fun SNSHome(
     }
 
     fun stopRecording() {
-        runCatching {
-            recorder?.stop()
-        }.onFailure {
-            note = "रिकॉर्डिंग सेव नहीं हो सकी।"
-        }
-
-        runCatching {
-            recorder?.release()
-        }
-
+        runCatching { recorder?.stop() }
+            .onFailure { note = "रिकॉर्डिंग सेव नहीं हो सकी।" }
+        runCatching { recorder?.release() }
         recorder = null
         recording = false
         paused = false
@@ -451,91 +435,109 @@ private fun SNSHome(
     }
 
     Scaffold(
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = { page = "Keypad" },
-                containerColor = if (dark) Amber else Brown,
-                contentColor = Color.White,
-                shape = RoundedCornerShape(22.dp)
-            ) {
-                Text(
-                    "⌗",
-                    style = MaterialTheme.typography.headlineMedium
-                )
-            }
-        },
         bottomBar = {
             NavigationBar(
                 containerColor = MaterialTheme.colorScheme.surface
             ) {
-                listOf(
-                    "Home",
-                    "Favourites",
-                    "Contacts",
-                    "Settings"
-                ).forEach { p ->
+                listOf("Keypad", "Recents", "Contacts").forEach { tab ->
                     NavigationBarItem(
-                        selected = page == p,
+                        selected = page == tab,
                         onClick = {
-                            page = p
-                            if (p == "Home") refreshCalls()
-                            if (p == "Contacts") refreshContacts()
+                            page = tab
+                            if (tab == "Recents") refreshCalls()
+                            if (tab == "Contacts") refreshContacts()
                         },
                         icon = {
                             Text(
-                                when (p) {
-                                    "Home" -> "⌂"
-                                    "Favourites" -> "☆"
-                                    "Contacts" -> "♙"
-                                    else -> "⚙"
+                                when (tab) {
+                                    "Keypad" -> "⌗"
+                                    "Recents" -> "◷"
+                                    else -> "♙"
                                 }
                             )
                         },
-                        label = { Text(p) }
+                        label = { Text(tab) }
                     )
                 }
             }
         }
     ) { pad ->
-
         Column(
             Modifier
                 .fillMaxSize()
                 .padding(pad)
         ) {
-
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    "☰",
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier
-                        .clickable { page = "Settings" }
-                        .padding(end = 12.dp)
-                )
-
                 OutlinedTextField(
                     value = search,
                     onValueChange = { search = it },
-                    placeholder = { Text("Search contacts") },
+                    placeholder = { Text("Search contacts or numbers") },
                     singleLine = true,
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(28.dp)
+                    shape = RoundedCornerShape(26.dp)
                 )
+                Box {
+                    TextButton(onClick = { showFilter = !showFilter }) {
+                        Text("☷", style = MaterialTheme.typography.titleLarge)
+                    }
+                }
+                Box {
+                    TextButton(onClick = { menuOpen = true }) {
+                        Text("⋮", style = MaterialTheme.typography.headlineSmall)
+                    }
+                    DropdownMenu(
+                        expanded = menuOpen,
+                        onDismissRequest = { menuOpen = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Settings") },
+                            onClick = {
+                                menuOpen = false
+                                page = "Settings"
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Refresh call history") },
+                            onClick = {
+                                menuOpen = false
+                                refreshCalls()
+                                refreshContacts()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Delete all call history") },
+                            onClick = {
+                                menuOpen = false
+                                confirmAll = true
+                            }
+                        )
+                    }
+                }
+            }
 
-                Text(
-                    "◎",
-                    modifier = Modifier.padding(start = 10.dp),
-                    style = MaterialTheme.typography.headlineSmall
-                )
+            if (showFilter && page == "Recents") {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    listOf("All", "Missed", "Incoming", "Outgoing").forEach {
+                        FilterChip(
+                            selected = filter == it,
+                            onClick = { filter = it },
+                            label = { Text(it) }
+                        )
+                    }
+                }
             }
 
             when (page) {
-
                 "Keypad" -> Column(
                     Modifier
                         .fillMaxSize()
@@ -547,36 +549,29 @@ private fun SNSHome(
                         dial.ifBlank { " " },
                         style = MaterialTheme.typography.headlineMedium
                     )
-
                     Row {
                         TextButton(
                             onClick = {
                                 if (dial.isNotEmpty()) dial = dial.dropLast(1)
                             }
                         ) { Text("⌫") }
-
-                        TextButton(
-                            onClick = { dial = "" }
-                        ) { Text("Clear") }
+                        TextButton(onClick = { dial = "" }) {
+                            Text("Clear")
+                        }
                     }
-
                     listOf("123", "456", "789", "*0#").forEach { row ->
-                        Row(
-                            horizontalArrangement = Arrangement.Center
-                        ) {
+                        Row(horizontalArrangement = Arrangement.Center) {
                             row.forEach { ch ->
                                 Surface(
                                     Modifier
                                         .padding(5.dp)
-                                        .size(78.dp)
+                                        .size(76.dp)
                                         .clickable { dial += ch },
                                     shape = CircleShape,
                                     color = MaterialTheme.colorScheme.surface,
                                     tonalElevation = 2.dp
                                 ) {
-                                    Box(
-                                        contentAlignment = Alignment.Center
-                                    ) {
+                                    Box(contentAlignment = Alignment.Center) {
                                         Text(
                                             ch.toString(),
                                             style = MaterialTheme.typography.headlineMedium
@@ -586,12 +581,11 @@ private fun SNSHome(
                             }
                         }
                     }
-
                     Button(
                         onClick = { makeCall(dial) },
                         modifier = Modifier
                             .fillMaxWidth(.78f)
-                            .height(56.dp),
+                            .height(54.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = CallGreen
                         ),
@@ -599,10 +593,7 @@ private fun SNSHome(
                     ) {
                         Text("☎  Call")
                     }
-
-                    TextButton(
-                        onClick = { saveNumber(dial) }
-                    ) {
+                    TextButton(onClick = { saveNumber(dial) }) {
                         Text("Save number")
                     }
                 }
@@ -639,7 +630,6 @@ private fun SNSHome(
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
                         )
-
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.padding(vertical = 8.dp)
@@ -655,13 +645,11 @@ private fun SNSHome(
 
                         HorizontalDivider()
 
-                        // SIM preference settings
                         Text(
                             "SIM Preference",
                             style = MaterialTheme.typography.titleLarge,
                             modifier = Modifier.padding(top = 14.dp)
                         )
-
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier.padding(vertical = 8.dp)
@@ -683,7 +671,6 @@ private fun SNSHome(
                                 )
                             }
                         }
-
                         Text(
                             if (simAccounts.size >= 2) {
                                 "दो SIM accounts उपलब्ध हैं।"
@@ -698,62 +685,106 @@ private fun SNSHome(
                         )
 
                         Text(
+                            "Call Background",
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.padding(top = 14.dp)
+                        )
+                        Text(
+                            "कॉल स्क्रीन के लिए बैकग्राउंड चुनें।",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Column(
+                            Modifier.padding(vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf(
+                                "Default" to Color(0xFF202124),
+                                "Blue" to Color(0xFF123B67),
+                                "Green" to Color(0xFF145A40),
+                                "Purple" to Color(0xFF45275F),
+                                "Black" to Color.Black
+                            ).forEach { (name, color) ->
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(color)
+                                        .clickable {
+                                            callBackground = name
+                                            prefs.edit()
+                                                .putString("call_background", name)
+                                                .apply()
+                                        }
+                                        .padding(13.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        name,
+                                        color = Color.White,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (callBackground == name) {
+                                        Text("✓", color = Color.White)
+                                    }
+                                }
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = { photoPicker.launch("image/*") },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Choose photo from phone")
+                        }
+                        if (callBackground == "Custom") {
+                            Text(
+                                "आपकी चुनी हुई फोटो सेव है।",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+
+                        HorizontalDivider(
+                            modifier = Modifier.padding(top = 12.dp)
+                        )
+                        Text(
                             "Recording Settings",
                             style = MaterialTheme.typography.titleLarge,
                             modifier = Modifier.padding(top = 14.dp)
                         )
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 "Auto call recording option",
                                 Modifier.weight(1f)
                             )
                             Switch(autoRec, { autoRec = it })
                         }
-
                         Text(
                             "यह विकल्प सेव होता है; Android/OEM अनुमति के बिना अपने-आप कॉल रिकॉर्ड नहीं करता।",
                             style = MaterialTheme.typography.bodySmall
                         )
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 "Recording consent accepted",
                                 Modifier.weight(1f)
                             )
                             Switch(consent, { consent = it })
                         }
-
                         Text(
                             "रिकॉर्डिंग से पहले संबंधित लोगों की सहमति लें। माइक्रोफ़ोन रिकॉर्डिंग दोनों पक्षों की आवाज़ की गारंटी नहीं।",
                             style = MaterialTheme.typography.bodySmall
                         )
-
                         Spacer(Modifier.height(10.dp))
-
                         if (!recording) {
-                            Button(
-                                onClick = { startRecording() }
-                            ) {
+                            Button(onClick = { startRecording() }) {
                                 Text("Start Manual Recording")
                             }
                         } else {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(
                                     onClick = {
                                         if (Build.VERSION.SDK_INT >= 24) {
                                             runCatching {
-                                                if (paused) {
-                                                    recorder?.resume()
-                                                } else {
-                                                    recorder?.pause()
-                                                }
+                                                if (paused) recorder?.resume()
+                                                else recorder?.pause()
                                                 paused = !paused
                                             }
                                         }
@@ -761,15 +792,11 @@ private fun SNSHome(
                                 ) {
                                     Text(if (paused) "Resume" else "Pause")
                                 }
-
-                                Button(
-                                    onClick = { stopRecording() }
-                                ) {
+                                Button(onClick = { stopRecording() }) {
                                     Text("Stop & Save")
                                 }
                             }
                         }
-
                         Text(
                             "Saved recordings",
                             style = MaterialTheme.typography.titleMedium,
@@ -777,10 +804,7 @@ private fun SNSHome(
                         )
                     }
 
-                    items(
-                        files,
-                        key = { it.absolutePath }
-                    ) { f ->
+                    items(files, key = { it.absolutePath }) { f ->
                         Row(
                             Modifier
                                 .fillMaxWidth()
@@ -792,7 +816,6 @@ private fun SNSHome(
                                 Modifier.weight(1f),
                                 style = MaterialTheme.typography.bodySmall
                             )
-
                             TextButton(
                                 onClick = {
                                     if (playing == f.name) {
@@ -822,19 +845,14 @@ private fun SNSHome(
                                     }
                                 }
                             ) {
-                                Text(
-                                    if (playing == f.name) "Stop" else "Play"
-                                )
+                                Text(if (playing == f.name) "Stop" else "Play")
                             }
-
                             TextButton(
                                 onClick = {
                                     f.delete()
                                     refreshFiles()
                                 }
-                            ) {
-                                Text("Delete")
-                            }
+                            ) { Text("Delete") }
                         }
                     }
 
@@ -853,7 +871,6 @@ private fun SNSHome(
                         ) {
                             Text("App Permissions")
                         }
-
                         Text(
                             "Privacy: Contacts और Call Log फोन पर पढ़े जाते हैं। Recording ऐप के private storage में रहती है।",
                             modifier = Modifier.padding(top = 12.dp),
@@ -862,45 +879,29 @@ private fun SNSHome(
                     }
                 }
 
-                "Favourites" -> Text(
-                    "Favourites के लिए Contact detail/favourite save सुविधा अगली revision में जोड़नी होगी।",
-                    Modifier.padding(20.dp)
-                )
-
                 else -> {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        listOf(
-                            "All",
-                            "Missed",
-                            "Incoming",
-                            "Outgoing"
-                        ).forEach { f ->
-                            FilterChip(
-                                selected = filter == f,
-                                onClick = { filter = f },
-                                label = { Text(f) }
-                            )
+                    val visible = calls.filter { c ->
+                        val okType = when (filter) {
+                            "Missed" -> c.type == CallLog.Calls.MISSED_TYPE
+                            "Incoming" -> c.type == CallLog.Calls.INCOMING_TYPE
+                            "Outgoing" -> c.type == CallLog.Calls.OUTGOING_TYPE
+                            else -> true
                         }
+                        okType && (
+                            c.name.contains(search, true) ||
+                                c.number.contains(search, true)
+                            )
                     }
 
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 12.dp),
+                            .padding(horizontal = 18.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
+                        Text("Recent Calls", fontWeight = FontWeight.Bold)
                         Text(
-                            "Favourites",
-                            fontWeight = FontWeight.Bold
-                        )
-
-                        Text(
-                            "View contacts",
+                            "Contacts",
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.clickable {
                                 page = "Contacts"
@@ -909,49 +910,29 @@ private fun SNSHome(
                         )
                     }
 
-                    val visible = calls.filter {
-                        val okType = when (filter) {
-                            "Missed" ->
-                                it.type == CallLog.Calls.MISSED_TYPE
-
-                            "Incoming" ->
-                                it.type == CallLog.Calls.INCOMING_TYPE
-
-                            "Outgoing" ->
-                                it.type == CallLog.Calls.OUTGOING_TYPE
-
-                            else -> true
-                        }
-
-                        okType &&
-                            (
-                                it.name.contains(search, true) ||
-                                    it.number.contains(search, true)
-                                )
-                    }
-
                     LazyColumn(
                         Modifier
                             .fillMaxSize()
                             .padding(horizontal = 12.dp)
                     ) {
-                        items(
-                            visible,
-                            key = { it.id }
-                        ) { c ->
+                        items(visible, key = { it.id }) { c ->
                             CallCard(
-                                c,
-                                dark,
-                                { makeCall(c.number) },
-                                { saveNumber(c.number) },
-                                { deleteCall(c) }
+                                row = c,
+                                dark = dark,
+                                call = { makeCall(c.number) },
+                                save = { saveNumber(c.number) },
+                                delete = { deleteCall(c) },
+                                details = { selectedCall = c }
                             )
                         }
-
                         item {
-                            TextButton(
-                                onClick = { confirmAll = true }
-                            ) {
+                            if (visible.isEmpty()) {
+                                Text(
+                                    "कोई Call History नहीं मिली।",
+                                    Modifier.padding(20.dp)
+                                )
+                            }
+                            TextButton(onClick = { confirmAll = true }) {
                                 Text("Delete all call history")
                             }
                         }
@@ -971,52 +952,29 @@ private fun SNSHome(
         }
     }
 
-    // SIM selection dialog for Always Ask
     val numberForSimDialog = pendingSimNumber
-
     if (numberForSimDialog != null) {
         AlertDialog(
-            onDismissRequest = {
-                pendingSimNumber = null
-            },
-            title = {
-                Text("Choose SIM")
-            },
-            text = {
-                Text("किस SIM से कॉल करना चाहते हैं?")
-            },
+            onDismissRequest = { pendingSimNumber = null },
+            title = { Text("Choose SIM") },
+            text = { Text("किस SIM से कॉल करना चाहते हैं?") },
             confirmButton = {
                 TextButton(
                     onClick = {
                         pendingSimNumber = null
-                        launchCall(
-                            numberForSimDialog,
-                            simAccounts.getOrNull(0)
-                        )
+                        launchCall(numberForSimDialog, simAccounts.getOrNull(0))
                     }
-                ) {
-                    Text("SIM 1")
-                }
+                ) { Text("SIM 1") }
             },
             dismissButton = {
                 Row {
                     TextButton(
                         onClick = {
                             pendingSimNumber = null
-                            launchCall(
-                                numberForSimDialog,
-                                simAccounts.getOrNull(1)
-                            )
+                            launchCall(numberForSimDialog, simAccounts.getOrNull(1))
                         }
-                    ) {
-                        Text("SIM 2")
-                    }
-
-                    TextButton(
-                        onClick = {
-                            pendingSimNumber = null
-                        }
-                    ) {
+                    ) { Text("SIM 2") }
+                    TextButton(onClick = { pendingSimNumber = null }) {
                         Text("Cancel")
                     }
                 }
@@ -1024,17 +982,139 @@ private fun SNSHome(
         )
     }
 
-    if (confirmAll) {
+    selectedCall?.let { row ->
         AlertDialog(
-            onDismissRequest = {
-                confirmAll = false
-            },
+            onDismissRequest = { selectedCall = null },
             title = {
-                Text("Delete all call history?")
+                Text(row.name, fontWeight = FontWeight.Bold)
             },
             text = {
-                Text("Android अनुमति दे तभी Call Log हटेगा।")
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(row.number)
+                    Text("Type: ${callType(row.type)}")
+                    Text(
+                        "Date: ${
+                            DateFormat.getDateTimeInstance()
+                                .format(Date(row.date))
+                        }"
+                    )
+                    Text("Duration: ${row.duration} seconds")
+                    HorizontalDivider()
+                    Text("Call details और actions")
+                }
             },
+            confirmButton = {
+                Column(
+                    Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Button(
+                            onClick = {
+                                val n = row.number
+                                selectedCall = null
+                                makeCall(n)
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Call") }
+                        OutlinedButton(
+                            onClick = {
+                                val n = row.number
+                                selectedCall = null
+                                sendMessage(n)
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("SMS") }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                val n = row.number
+                                selectedCall = null
+                                makeVideoCall(n)
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Video Call") }
+                        OutlinedButton(
+                            onClick = {
+                                val n = row.number
+                                selectedCall = null
+                                saveNumber(n)
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Add Contact") }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                selectedCall = null
+                                showTagDialog = true
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Add Tag") }
+                        OutlinedButton(
+                            onClick = {
+                                note = "Number block करने के लिए फोन की Blocked Numbers सुविधा इस्तेमाल करें।"
+                                selectedCall = null
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Block") }
+                    }
+                    TextButton(
+                        onClick = {
+                            val c = row
+                            selectedCall = null
+                            deleteCall(c)
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Delete this call record") }
+                    TextButton(
+                        onClick = { selectedCall = null },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Close") }
+                }
+            }
+        )
+    }
+
+    if (showTagDialog) {
+        AlertDialog(
+            onDismissRequest = { showTagDialog = false },
+            title = { Text("Add Tag") },
+            text = {
+                OutlinedTextField(
+                    value = tagText,
+                    onValueChange = { tagText = it },
+                    label = { Text("Tag name") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        note = if (tagText.isBlank()) {
+                            "Tag खाली है।"
+                        } else {
+                            "Tag '$tagText' दर्ज हुआ। इसे स्थायी रूप से सेव करने की सुविधा अगली revision में जोड़नी होगी।"
+                        }
+                        tagText = ""
+                        showTagDialog = false
+                    }
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTagDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    if (confirmAll) {
+        AlertDialog(
+            onDismissRequest = { confirmAll = false },
+            title = { Text("Delete all call history?") },
+            text = { Text("Android अनुमति दे तभी Call Log हटेगा।") },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -1042,24 +1122,17 @@ private fun SNSHome(
                         runCatching {
                             context.contentResolver.delete(
                                 CallLog.Calls.CONTENT_URI,
-                                null,
-                                null
+                                null, null
                             )
                             refreshCalls()
                         }.onFailure {
                             note = "Android ने Call Log delete करने से मना किया।"
                         }
                     }
-                ) {
-                    Text("Delete all")
-                }
+                ) { Text("Delete all") }
             },
             dismissButton = {
-                TextButton(
-                    onClick = {
-                        confirmAll = false
-                    }
-                ) {
+                TextButton(onClick = { confirmAll = false }) {
                     Text("Cancel")
                 }
             }
@@ -1067,7 +1140,6 @@ private fun SNSHome(
     }
 }
 
-// Contact card with swipe gestures
 @Composable
 private fun ContactCard(
     name: String,
@@ -1076,9 +1148,7 @@ private fun ContactCard(
     sendMessage: () -> Unit,
     save: () -> Unit
 ) {
-    var dragAmount by remember {
-        mutableFloatStateOf(0f)
-    }
+    var dragAmount by remember { mutableFloatStateOf(0f) }
 
     Card(
         Modifier
@@ -1092,7 +1162,6 @@ private fun ContactCard(
                         } else if (dragAmount < -65f) {
                             sendMessage()
                         }
-
                         dragAmount = 0f
                     },
                     onHorizontalDrag = { _, delta ->
@@ -1108,50 +1177,27 @@ private fun ContactCard(
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(
-                Modifier.weight(1f)
-            ) {
-                Text(
-                    name,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    number,
-                    style = MaterialTheme.typography.bodySmall
-                )
+            Column(Modifier.weight(1f)) {
+                Text(name, fontWeight = FontWeight.Bold)
+                Text(number, style = MaterialTheme.typography.bodySmall)
             }
-
-            TextButton(
-                onClick = makeCall
-            ) {
-                Text("Call")
-            }
-
-            TextButton(
-                onClick = sendMessage
-            ) {
-                Text("Message")
-            }
-
-            TextButton(
-                onClick = save
-            ) {
-                Text("Save")
-            }
+            TextButton(onClick = makeCall) { Text("Call") }
+            TextButton(onClick = sendMessage) { Text("Message") }
+            TextButton(onClick = save) { Text("Save") }
         }
     }
 }
+
 @Composable
 private fun CallCard(
     row: SNSCallRow,
     dark: Boolean,
     call: () -> Unit,
     save: () -> Unit,
-    delete: () -> Unit
+    delete: () -> Unit,
+    details: () -> Unit
 ) {
-    var dragAmount by remember(row.id) {
-        mutableFloatStateOf(0f)
-    }
+    var dragAmount by remember(row.id) { mutableFloatStateOf(0f) }
 
     val density = androidx.compose.ui.platform.LocalDensity.current
     val revealWidth = with(density) { 105.dp.toPx() }
@@ -1172,9 +1218,7 @@ private fun CallCard(
                         }
                         dragAmount = 0f
                     },
-                    onDragCancel = {
-                        dragAmount = 0f
-                    },
+                    onDragCancel = { dragAmount = 0f },
                     onHorizontalDrag = { _, delta ->
                         dragAmount = (dragAmount + delta)
                             .coerceIn(0f, revealWidth)
@@ -1194,7 +1238,6 @@ private fun CallCard(
                 tint = Color(0xFFB9F6CA),
                 modifier = Modifier.size(28.dp)
             )
-
             Text(
                 "  CALL",
                 color = Color.White,
@@ -1205,15 +1248,10 @@ private fun CallCard(
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .graphicsLayer {
-                    translationX = dragAmount
-                },
+                .graphicsLayer { translationX = dragAmount }
+                .clickable { details() },
             colors = CardDefaults.cardColors(
-                containerColor = if (dark) {
-                    Color(0xFF202020)
-                } else {
-                    Color.White
-                }
+                containerColor = if (dark) Color(0xFF202020) else Color.White
             ),
             shape = RoundedCornerShape(20.dp)
         ) {
@@ -1226,10 +1264,7 @@ private fun CallCard(
                 Box(
                     Modifier
                         .size(44.dp)
-                        .background(
-                            Color(0xFFE8F5E9),
-                            CircleShape
-                        ),
+                        .background(Color(0xFFE8F5E9), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -1245,12 +1280,7 @@ private fun CallCard(
                         .padding(start = 12.dp)
                 ) {
                     Text(row.name, fontWeight = FontWeight.Bold)
-
-                    Text(
-                        row.number,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-
+                    Text(row.number, style = MaterialTheme.typography.bodySmall)
                     Text(
                         "${callType(row.type)} • ${
                             DateFormat.getDateTimeInstance()
@@ -1264,7 +1294,7 @@ private fun CallCard(
                     Icon(
                         imageVector = Icons.Default.Call,
                         contentDescription = "Call",
-                        tint = Color(0xFFB9F6CA),
+                        tint = Color(0xFF16833B),
                         modifier = Modifier.size(26.dp)
                     )
                 }
@@ -1272,6 +1302,7 @@ private fun CallCard(
         }
     }
 }
+
 private fun callType(type: Int) = when (type) {
     CallLog.Calls.INCOMING_TYPE -> "Incoming"
     CallLog.Calls.OUTGOING_TYPE -> "Outgoing"
