@@ -1137,7 +1137,6 @@ private fun ContactCard(
         }
     }
 }
-
 @Composable
 private fun CallCard(
     row: SNSCallRow,
@@ -1146,91 +1145,130 @@ private fun CallCard(
     save: () -> Unit,
     delete: () -> Unit
 ) {
-    Card(
-        Modifier
+    var dragAmount by remember(row.id) {
+        mutableFloatStateOf(0f)
+    }
+
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val revealWidth = with(density) { 105.dp.toPx() }
+    val threshold = with(density) { 75.dp.toPx() }
+
+    Box(
+        modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (dark) DarkCard else Color.White
-        ),
-        shape = RoundedCornerShape(20.dp)
+            .padding(vertical = 4.dp)
+            .heightIn(min = 88.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color(0xFF16A34A))
+            .pointerInput(row.id) {
+                detectHorizontalDragGestures(
+                    onDragEnd = {
+                        if (dragAmount >= threshold) {
+                            call()
+                        }
+                        dragAmount = 0f
+                    },
+                    onDragCancel = {
+                        dragAmount = 0f
+                    },
+                    onHorizontalDrag = { _, delta ->
+                        dragAmount = (dragAmount + delta)
+                            .coerceIn(0f, revealWidth)
+                    }
+                )
+            }
     ) {
         Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 18.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                Modifier
-                    .size(44.dp)
-                    .background(
-                        if (dark) Color(0xFF49352C) else Peach,
-                        CircleShape
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    row.name.firstOrNull()?.uppercase() ?: "?",
-                    color = Brown,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            Column(
-                Modifier
-                    .weight(1f)
-                    .padding(start = 12.dp)
-            ) {
-                Text(
-                    row.name,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Text(
-                    "${callType(row.type)} • ${
-                        DateFormat.getDateTimeInstance().format(Date(row.date))
-                    }",
-                    style = MaterialTheme.typography.bodySmall
-                )
-
-                Text(
-                    "${row.number} • ${row.duration}s",
-                    style = MaterialTheme.typography.bodySmall
-                )
-
-                Row {
-                    TextButton(
-                        onClick = call
-                    ) {
-                        Text("Call")
-                    }
-
-                    TextButton(
-                        onClick = save
-                    ) {
-                        Text("Save")
-                    }
-
-                    TextButton(
-                        onClick = delete
-                    ) {
-                        Text("Delete")
-                    }
-                }
-            }
+            Text(
+                "📞",
+                color = Color(0xFFB9F6CA),
+                style = MaterialTheme.typography.headlineMedium
+            )
 
             Text(
-                "☎",
-                color = Brown,
-                modifier = Modifier
-                    .clickable(onClick = call)
-                    .padding(8.dp)
+                "  CALL",
+                color = Color.White,
+                fontWeight = FontWeight.Bold
             )
+        }
+
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer {
+                    translationX = dragAmount
+                },
+            colors = CardDefaults.cardColors(
+                containerColor = if (dark) {
+                    Color(0xFF202020)
+                } else {
+                    Color.White
+                }
+            ),
+            shape = RoundedCornerShape(20.dp)
+        ) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    Modifier
+                        .size(44.dp)
+                        .background(
+                            Color(0xFFE8F5E9),
+                            CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        row.name.firstOrNull()?.uppercase() ?: "?",
+                        color = Color(0xFF16833B),
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .padding(start = 12.dp)
+                ) {
+                    Text(
+                        row.name,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Text(
+                        row.number,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+
+                    Text(
+                        "${callType(row.type)} • ${
+                            DateFormat.getDateTimeInstance()
+                                .format(Date(row.date))
+                        }",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+
+                TextButton(onClick = call) {
+                    Text(
+                        "📞",
+                        color = Color(0xFFB9F6CA),
+                        fontSize = 26.sp
+                    )
+                }
+            }
         }
     }
 }
-
 private fun callType(type: Int) = when (type) {
     CallLog.Calls.INCOMING_TYPE -> "Incoming"
     CallLog.Calls.OUTGOING_TYPE -> "Outgoing"
