@@ -1136,7 +1136,6 @@ private fun ContactCard(
         }
     }
 }
-
 @Composable
 private fun CallCard(
     row: SNSCallRow,
@@ -1277,4 +1276,3 @@ private fun callType(type: Int) = when (type) {
     CallLog.Calls.BLOCKED_TYPE -> "Blocked"
     else -> "Call"
 }
-
