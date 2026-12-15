@@ -829,8 +829,8 @@ var dial by remember {
                     ) {
                         items(
                             contacts.filter {
-                                it.name.contains(search, true) ||
-                                    it.number.contains(search, true)
+                                it.name.contains(search.text, true) ||
+                                    it.number.contains(search.text, true)
                             },
                             key = { "${it.id}_${it.number}" }
                         ) { contact ->
