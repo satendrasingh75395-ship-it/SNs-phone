@@ -1,6 +1,11 @@
 
 package com.sns.phone
 
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.TextRange
+import androidx.compose.ui.text.input.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.combinedClickable
 import android.Manifest
 import android.app.role.RoleManager
 import android.content.ContentUris
@@ -165,8 +170,13 @@ private fun SNSHome(
     }
 
     var page by remember { mutableStateOf("Recents") }
-    var search by remember { mutableStateOf("") }
-    var dial by remember { mutableStateOf("") }
+    var search by remember {
+    mutableStateOf(TextFieldValue(""))
+}
+
+var dial by remember {
+    mutableStateOf(TextFieldValue(""))
+}
     var filter by remember { mutableStateOf("All") }
     var showFilter by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
@@ -641,73 +651,155 @@ private fun SNSHome(
 
             when (page) {
                 "Keypad" -> Column(
-                    Modifier
-                        .fillMaxSize()
-                        .padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        dial.ifBlank { " " },
-                        style = MaterialTheme.typography.headlineMedium
-                    )
+    Modifier
+        .fillMaxSize()
+        .padding(horizontal = 16.dp, vertical = 10.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.SpaceBetween
+) {
 
-                    Row {
-                        TextButton(
-                            onClick = {
-                                if (dial.isNotEmpty()) {
-                                    dial = dial.dropLast(1)
-                                }
-                            }
-                        ) {
-                            Text("⌫")
-                        }
+    OutlinedTextField(
+        value = dial,
+        onValueChange = { dial = it },
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp),
+        placeholder = {
+            Text("Enter phone number")
+        },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Phone
+        ),
+        textStyle = MaterialTheme.typography.headlineMedium
+    )
 
-                        TextButton(onClick = { dial = "" }) {
-                            Text("Clear")
-                        }
-                    }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
 
-                    listOf("123", "456", "789", "*0#").forEach { row ->
-                        Row(horizontalArrangement = Arrangement.Center) {
-                            row.forEach { ch ->
-                                Surface(
-                                    Modifier
-                                        .padding(5.dp)
-                                        .size(76.dp)
-                                        .clickable { dial += ch },
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.surface,
-                                    tonalElevation = 2.dp
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Text(
-                                            ch.toString(),
-                                            style = MaterialTheme.typography.headlineMedium
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
+        listOf("123", "456", "789").forEach { row ->
 
-                    Button(
-                        onClick = { makeCall(dial) },
+            Row(
+                horizontalArrangement = Arrangement.Center
+            ) {
+                row.forEach { ch ->
+
+                    Surface(
                         modifier = Modifier
-                            .fillMaxWidth(.78f)
-                            .height(54.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = CallGreen
-                        ),
-                        shape = RoundedCornerShape(30.dp)
+                            .padding(7.dp)
+                            .size(76.dp)
+                            .clickable {
+                                dial = insertAtCursor(
+                                    dial,
+                                    ch.toString()
+                                )
+                            },
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surface,
+                        tonalElevation = 2.dp
                     ) {
-                        Text("☎  Call")
-                    }
-
-                    TextButton(onClick = { saveNumber(dial) }) {
-                        Text("Save number")
+                        Box(
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                ch.toString(),
+                                style = MaterialTheme.typography.headlineMedium
+                            )
+                        }
                     }
                 }
+            }
+        }
+
+        Row(
+            horizontalArrangement = Arrangement.Center
+        ) {
+            listOf('*', '0', '#').forEach { ch ->
+
+                Surface(
+                    modifier = Modifier
+                        .padding(7.dp)
+                        .size(76.dp)
+                        .combinedClickable(
+                            onClick = {
+                                dial = insertAtCursor(
+                                    dial,
+                                    ch.toString()
+                                )
+                            },
+                            onLongClick = {
+                                if (ch == '0') {
+                                    dial = insertAtCursor(
+                                        dial,
+                                        "+"
+                                    )
+                                }
+                            }
+                        ),
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 2.dp
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            ch.toString(),
+                            style = MaterialTheme.typography.headlineMedium
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+
+        TextButton(
+            onClick = {
+                dial = TextFieldValue("")
+            }
+        ) {
+            Text("Clear")
+        }
+
+        Button(
+            onClick = {
+                makeCall(dial.text)
+            },
+            modifier = Modifier
+                .weight(1f)
+                .height(54.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = CallGreen
+            ),
+            shape = RoundedCornerShape(30.dp)
+        ) {
+            Text("☎ Call")
+        }
+
+        TextButton(
+            onClick = {
+                dial = deleteAtCursor(dial)
+            }
+        ) {
+            Text("⌫")
+        }
+    }
+
+    TextButton(
+        onClick = {
+            saveNumber(dial.text)
+        }
+    ) {
+        Text("Save number")
+    }
+}
 
                 "Contacts" -> Column(
                     Modifier.fillMaxSize()
@@ -1459,12 +1551,15 @@ private fun SNSHome(
             title = { Text("Add Tag") },
             text = {
                 OutlinedTextField(
-                    value = tagText,
-                    onValueChange = { tagText = it },
-                    label = { Text("Tag name") },
-                    singleLine = true
-                )
-            },
+    value = search,
+    onValueChange = { search = it },
+    placeholder = {
+        Text("Search contacts or numbers")
+    },
+    singleLine = true,
+    modifier = Modifier.weight(1f),
+    shape = RoundedCornerShape(26.dp)
+)
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -1744,6 +1839,70 @@ private fun CallCard(
                 }
             }
         }
+    }
+}
+private fun insertAtCursor(
+    field: TextFieldValue,
+    value: String
+): TextFieldValue {
+
+    val start = minOf(
+        field.selection.start,
+        field.selection.end
+    )
+
+    val end = maxOf(
+        field.selection.start,
+        field.selection.end
+    )
+
+    val updated = field.text.replaceRange(
+        start,
+        end,
+        value
+    )
+
+    val cursor = start + value.length
+
+    return TextFieldValue(
+        text = updated,
+        selection = TextRange(cursor)
+    )
+}
+
+private fun deleteAtCursor(
+    field: TextFieldValue
+): TextFieldValue {
+
+    val start = minOf(
+        field.selection.start,
+        field.selection.end
+    )
+
+    val end = maxOf(
+        field.selection.start,
+        field.selection.end
+    )
+
+    return when {
+        start != end -> {
+            TextFieldValue(
+                text = field.text.removeRange(start, end),
+                selection = TextRange(start)
+            )
+        }
+
+        start > 0 -> {
+            TextFieldValue(
+                text = field.text.removeRange(
+                    start - 1,
+                    start
+                ),
+                selection = TextRange(start - 1)
+            )
+        }
+
+        else -> field
     }
 }
 
