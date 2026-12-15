@@ -1,4 +1,3 @@
-
 package com.sns.phone
 
 import androidx.compose.ui.text.input.TextFieldValue
@@ -1625,7 +1624,6 @@ var dial by remember {
         )
     }
 }
-
 @Composable
 private fun ContactCard(
     name: String,
@@ -1822,7 +1820,7 @@ private fun CallCard(
                     )
                 }
 
-                IconButton(
+               IconButton(
                     onClick = details,
                     modifier = Modifier
                         .size(42.dp)
@@ -1919,7 +1917,6 @@ private fun samePhoneNumber(
         b.length >= 10 &&
         a.takeLast(10) == b.takeLast(10)
 }
-
 private fun callType(type: Int) = when (type) {
     CallLog.Calls.INCOMING_TYPE -> "Incoming"
     CallLog.Calls.OUTGOING_TYPE -> "Outgoing"
