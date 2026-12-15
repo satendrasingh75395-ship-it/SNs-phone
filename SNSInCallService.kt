@@ -1,7 +1,7 @@
 
-
 package com.sns.phone
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -19,13 +19,10 @@ import androidx.core.app.NotificationCompat
 object SNSActiveCall {
     val currentCall = mutableStateOf<Call?>(null)
     val calls = mutableStateListOf<Call>()
-
     val muted = mutableStateOf(false)
     val route = mutableIntStateOf(CallAudioState.ROUTE_EARPIECE)
     val supportedRoutes = mutableIntStateOf(0)
     val isSpeakerOn = mutableStateOf(false)
-
-    // कॉल खत्म होने के बाद नंबर उपलब्ध रहेगा
     val lastNumber = mutableStateOf("")
     val callEnded = mutableStateOf(false)
     val callState = mutableIntStateOf(Call.STATE_NEW)
@@ -60,14 +57,18 @@ class SNSInCallService : InCallService() {
         SNSActiveCall.callState.intValue = call.state
 
         val callback = object : Call.Callback() {
+
             override fun onStateChanged(call: Call, state: Int) {
                 SNSActiveCall.callState.intValue = state
 
-                if (state == Call.STATE_DISCONNECTED) {
-                    SNSActiveCall.lastNumber.value =
-                        call.details.handle?.schemeSpecificPart
-                            ?: SNSActiveCall.lastNumber.value
+                val number =
+                    call.details.handle?.schemeSpecificPart.orEmpty()
 
+                if (number.isNotBlank()) {
+                    SNSActiveCall.lastNumber.value = number
+                }
+
+                if (state == Call.STATE_DISCONNECTED) {
                     SNSActiveCall.callEnded.value = true
                 }
             }
@@ -76,24 +77,29 @@ class SNSInCallService : InCallService() {
         callbacks[call] = callback
         call.registerCallback(callback)
 
-        openCallScreen()
+        showCallNotification()
     }
 
-    private fun openCallScreen() {
+    // Android Telecom calls this when the call UI must come forward.
+    override fun onBringToForeground(showDialpad: Boolean) {
+        super.onBringToForeground(showDialpad)
+        openCallScreen(showDialpad)
+    }
+
+    private fun openCallScreen(showDialpad: Boolean = false) {
         val intent = Intent(this, SNSInCallActivity::class.java).apply {
             addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK or
                 Intent.FLAG_ACTIVITY_SINGLE_TOP or
                 Intent.FLAG_ACTIVITY_CLEAR_TOP
             )
+            putExtra("SHOW_DIALPAD", showDialpad)
         }
 
-        // जब Android अनुमति दे, सीधे कॉल स्क्रीन खोलें।
         runCatching {
             startActivity(intent)
         }
 
-        // लॉक स्क्रीन / बैकग्राउंड स्थिति के लिए कॉल नोटिफिकेशन।
         showCallNotification()
     }
 
@@ -105,8 +111,7 @@ class SNSInCallService : InCallService() {
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 description = "SNS Phone call screen"
-                lockscreenVisibility =
-                    android.app.Notification.VISIBILITY_PUBLIC
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             }
 
             getSystemService(NotificationManager::class.java)
@@ -130,10 +135,7 @@ class SNSInCallService : InCallService() {
                 PendingIntent.FLAG_IMMUTABLE
         )
 
-        val notification = NotificationCompat.Builder(
-            this,
-            "sns_calls"
-        )
+        val notification = NotificationCompat.Builder(this, "sns_calls")
             .setSmallIcon(android.R.drawable.sym_action_call)
             .setContentTitle("SNS Phone")
             .setContentText("Tap to open call screen")
@@ -159,6 +161,7 @@ class SNSInCallService : InCallService() {
 
         if (SNSActiveCall.currentCall.value === call) {
             val nextCall = SNSActiveCall.calls.firstOrNull()
+
             SNSActiveCall.currentCall.value = nextCall
 
             if (nextCall != null) {
@@ -260,3 +263,17 @@ class SNSInCallService : InCallService() {
         super.onDestroy()
     }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
