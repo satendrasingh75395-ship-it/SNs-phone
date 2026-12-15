@@ -1149,8 +1149,8 @@ var dial by remember {
                         }
 
                         okType && (
-                            c.name.contains(search, true) ||
-                                c.number.contains(search, true)
+                            c.name.contains(search.text, true) ||
+                                c.number.contains(search.text, true)
                             )
                     }
 
