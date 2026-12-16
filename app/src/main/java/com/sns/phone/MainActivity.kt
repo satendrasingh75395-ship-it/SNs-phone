@@ -402,36 +402,44 @@ private fun SNSHome(
         refreshFiles()
     }
 
-    fun launchCall(
-        number: String,
-        account: PhoneAccountHandle? = null
-    ) {
-        if (number.isBlank()) return
+    
+fun launchCall(
+    number: String,
+    account: PhoneAccountHandle? = null
+) {
+    if (number.isBlank()) return
 
-        val action = if (granted(Manifest.permission.CALL_PHONE)) {
-            Intent.ACTION_CALL
-        } else {
-            Intent.ACTION_DIAL
-        }
-
+    if (!granted(Manifest.permission.CALL_PHONE)) {
         runCatching {
-            val intent = Intent(
-                action,
-                Uri.parse("tel:${Uri.encode(number)}")
-            )
-
-            if (account != null) {
-                intent.putExtra(
-                    TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE,
-                    account
+            context.startActivity(
+                Intent(
+                    Intent.ACTION_DIAL,
+                    Uri.parse("tel:${Uri.encode(number)}")
                 )
-            }
-
-            context.startActivity(intent)
-        }.onFailure {
-            note = "Call शुरू नहीं हुई।"
+            )
         }
+        return
     }
+
+    runCatching {
+        val extras = Bundle()
+
+        if (account != null) {
+            extras.putParcelable(
+                TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE,
+                account
+            )
+        }
+
+        telecom.placeCall(
+            Uri.fromParts("tel", number, null),
+            extras
+        )
+    }.onFailure {
+        note = "Call शुरू नहीं हुई: ${it.message}"
+    }
+}
+
 
     fun makeCall(number: String) {
         if (number.isBlank()) return
