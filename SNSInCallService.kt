@@ -77,7 +77,7 @@ class SNSInCallService : InCallService() {
         callbacks[call] = callback
         call.registerCallback(callback)
 
-        opencallscreen()
+        openCallScreen()
     }
 
     // Android Telecom calls this when the call UI must come forward.
