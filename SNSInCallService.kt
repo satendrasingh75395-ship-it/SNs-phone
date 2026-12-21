@@ -98,20 +98,33 @@ class SNSInCallService : InCallService() {
 ).show()
 
     private fun openCallScreen(showDialpad: Boolean = false) {
-        val intent = Intent(this, SNSInCallActivity::class.java).apply {
-            addFlags(
-                Intent.FLAG_ACTIVITY_NEW_TASK or
-                Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                Intent.FLAG_ACTIVITY_CLEAR_TOP
-            )
-            putExtra("SHOW_DIALPAD", showDialpad)
-        }
 
-        runCatching {
-            startActivity(intent)
-        }
+    Toast.makeText(
+        this,
+        "SNS: Opening Call Screen",
+        Toast.LENGTH_LONG
+    ).show()
 
-        showCallNotification()
+    val intent = Intent(this, SNSInCallActivity::class.java).apply {
+        addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK or
+            Intent.FLAG_ACTIVITY_SINGLE_TOP or
+            Intent.FLAG_ACTIVITY_CLEAR_TOP
+        )
+        putExtra("SHOW_DIALPAD", showDialpad)
+    }
+
+    try {
+        startActivity(intent)
+    } catch (e: Exception) {
+        Toast.makeText(
+            this,
+            "Screen Error: ${e.message}",
+            Toast.LENGTH_LONG
+        ).show()
+    }
+
+    showCallNotification()
     }
 
     private fun createCallNotificationChannel() {
