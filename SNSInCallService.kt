@@ -56,6 +56,11 @@ class SNSInCallService : InCallService() {
             call.details.handle?.schemeSpecificPart.orEmpty()
         SNSActiveCall.callEnded.value = false
         SNSActiveCall.callState.intValue = call.state
+        Toast.makeText(
+    this,
+    "SNS Service: Call Added",
+    Toast.LENGTH_LONG
+).show()
 
         val callback = object : Call.Callback() {
 
@@ -86,6 +91,11 @@ class SNSInCallService : InCallService() {
         super.onBringToForeground(showDialpad)
         openCallScreen(showDialpad)
     }
+    Toast.makeText(
+    this,
+    "SNS: Opening Call Screen",
+    Toast.LENGTH_LONG
+).show()
 
     private fun openCallScreen(showDialpad: Boolean = false) {
         val intent = Intent(this, SNSInCallActivity::class.java).apply {
