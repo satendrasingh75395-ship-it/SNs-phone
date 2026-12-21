@@ -42,6 +42,12 @@ class SNSInCallService : InCallService() {
         super.onCreate()
         instance = this
         createCallNotificationChannel()
+
+        Toast.makeText(
+        this,
+        "SNS Service Started",
+        Toast.LENGTH_LONG
+    ).show()
     }
 
     override fun onCallAdded(call: Call) {
