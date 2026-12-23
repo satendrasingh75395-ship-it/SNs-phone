@@ -861,6 +861,83 @@ fun launchCall(
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
+                        
+// Smart Number Search
+val typedDigits = dial.text.filter { it.isDigit() }
+
+val matchingContacts = remember(dial.text, contacts) {
+    if (dial.text.isBlank()) {
+        emptyList()
+    } else {
+        contacts.filter { contact ->
+            val contactDigits =
+                contact.number.filter { it.isDigit() }
+
+            val numberMatches =
+                typedDigits.length >= 2 &&
+                contactDigits.contains(typedDigits)
+
+            val nameMatches =
+                contact.name.contains(
+                    dial.text.trim(),
+                    ignoreCase = true
+                )
+
+            numberMatches || nameMatches
+        }.distinctBy { it.id to it.number }.take(6)
+    }
+}
+
+if (matchingContacts.isNotEmpty()) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp),
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Column {
+            matchingContacts.forEach { contact ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            dial = TextFieldValue(
+                                contact.number,
+                                TextRange(contact.number.length)
+                            )
+                        }
+                        .padding(
+                            horizontal = 14.dp,
+                            vertical = 10.dp
+                        ),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            contact.name,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            contact.number,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    Text(
+                        "Use",
+                        color = CallGreen,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+        }
+    }
+}
+
+                            
+
+                    
 
                         listOf(
                             "123",
