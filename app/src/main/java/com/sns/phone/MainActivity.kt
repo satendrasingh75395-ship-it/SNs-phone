@@ -1,6 +1,7 @@
 
 package com.sns.phone
 
+import android.widget.Toast
 import android.Manifest
 import android.app.role.RoleManager
 import android.content.ContentUris
@@ -79,26 +80,39 @@ data class SNSContact(
     val name: String,
     val number: String
 )
-
 class MainActivity : ComponentActivity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
-            SNSPhoneApp()
-        }
 
         if (Build.VERSION.SDK_INT >= 29) {
             val rm = getSystemService(RoleManager::class.java)
 
+            val isDefaultDialer =
+                rm != null &&
+                rm.isRoleHeld(RoleManager.ROLE_DIALER)
+
+            Toast.makeText(
+                this,
+                "SNS Default Dialer: $isDefaultDialer",
+                Toast.LENGTH_LONG
+            ).show()
+
             if (rm != null &&
                 rm.isRoleAvailable(RoleManager.ROLE_DIALER) &&
-                !rm.isRoleHeld(RoleManager.ROLE_DIALER)
+                !isDefaultDialer
             ) {
                 startActivityForResult(
-                    rm.createRequestRoleIntent(RoleManager.ROLE_DIALER),
+                    rm.createRequestRoleIntent(
+                        RoleManager.ROLE_DIALER
+                    ),
                     501
                 )
             }
+        }
+
+        setContent {
+            SNSPhoneApp()
         }
     }
 }
@@ -2265,4 +2279,7 @@ private fun callType(type: Int): String {
         else -> "Call"
     }
 }
+
+
+
 
