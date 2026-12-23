@@ -1,17 +1,19 @@
 
 package com.sns.phone
 
-import android.widget.Toast
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.Build
+import android.os.IBinder
 import android.telecom.Call
 import android.telecom.CallAudioState
 import android.telecom.InCallService
 import android.telecom.VideoProfile
+import android.util.Log
+import android.widget.Toast
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +36,10 @@ class SNSInCallService : InCallService() {
     companion object {
         @Volatile
         var instance: SNSInCallService? = null
+
+        private const val TAG = "SNSInCallService"
+        private const val CHANNEL_ID = "sns_calls"
+        private const val NOTIFICATION_ID = 7001
     }
 
     private val callbacks = mutableMapOf<Call, Call.Callback>()
@@ -43,15 +49,37 @@ class SNSInCallService : InCallService() {
         instance = this
         createCallNotificationChannel()
 
+        Log.d(TAG, "Service Created")
+
         Toast.makeText(
-        this,
-        "SNS Service Started",
-        Toast.LENGTH_LONG
-    ).show()
+            this,
+            "SNS Service Started",
+            Toast.LENGTH_LONG
+        ).show()
+    }
+
+    override fun onBind(intent: Intent): IBinder? {
+        Log.d(TAG, "Service Bound")
+
+        Toast.makeText(
+            this,
+            "SNS Service Bound",
+            Toast.LENGTH_LONG
+        ).show()
+
+        return super.onBind(intent)
     }
 
     override fun onCallAdded(call: Call) {
         super.onCallAdded(call)
+
+        Log.d(TAG, "Call Added")
+
+        Toast.makeText(
+            this,
+            "SNS Service: Call Added",
+            Toast.LENGTH_LONG
+        ).show()
 
         if (!SNSActiveCall.calls.contains(call)) {
             SNSActiveCall.calls.add(call)
@@ -62,15 +90,13 @@ class SNSInCallService : InCallService() {
             call.details.handle?.schemeSpecificPart.orEmpty()
         SNSActiveCall.callEnded.value = false
         SNSActiveCall.callState.intValue = call.state
-        Toast.makeText(
-    this,
-    "SNS Service: Call Added",
-    Toast.LENGTH_LONG
-).show()
 
         val callback = object : Call.Callback() {
 
-            override fun onStateChanged(call: Call, state: Int) {
+            override fun onStateChanged(
+                call: Call,
+                state: Int
+            ) {
                 SNSActiveCall.callState.intValue = state
 
                 val number =
@@ -83,6 +109,8 @@ class SNSInCallService : InCallService() {
                 if (state == Call.STATE_DISCONNECTED) {
                     SNSActiveCall.callEnded.value = true
                 }
+
+                Log.d(TAG, "Call State Changed: $state")
             }
         }
 
@@ -92,51 +120,53 @@ class SNSInCallService : InCallService() {
         openCallScreen()
     }
 
-    // Android Telecom calls this when the call UI must come forward.
     override fun onBringToForeground(showDialpad: Boolean) {
         super.onBringToForeground(showDialpad)
         openCallScreen(showDialpad)
     }
-    Toast.makeText(
-    this,
-    "SNS: Opening Call Screen",
-    Toast.LENGTH_LONG
-).show()
 
-    private fun openCallScreen(showDialpad: Boolean = false) {
+    private fun openCallScreen(
+        showDialpad: Boolean = false
+    ) {
+        Log.d(TAG, "Opening Call Screen")
 
-    Toast.makeText(
-        this,
-        "SNS: Opening Call Screen",
-        Toast.LENGTH_LONG
-    ).show()
-
-    val intent = Intent(this, SNSInCallActivity::class.java).apply {
-        addFlags(
-            Intent.FLAG_ACTIVITY_NEW_TASK or
-            Intent.FLAG_ACTIVITY_SINGLE_TOP or
-            Intent.FLAG_ACTIVITY_CLEAR_TOP
-        )
-        putExtra("SHOW_DIALPAD", showDialpad)
-    }
-
-    try {
-        startActivity(intent)
-    } catch (e: Exception) {
         Toast.makeText(
             this,
-            "Screen Error: ${e.message}",
+            "SNS: Opening Call Screen",
             Toast.LENGTH_LONG
         ).show()
-    }
 
-    showCallNotification()
+        val intent = Intent(
+            this,
+            SNSInCallActivity::class.java
+        ).apply {
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP
+            )
+            putExtra("SHOW_DIALPAD", showDialpad)
+        }
+
+        try {
+            startActivity(intent)
+        } catch (e: Exception) {
+            Log.e(TAG, "Screen Opening Error", e)
+
+            Toast.makeText(
+                this,
+                "Screen Error: ${e.message}",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+
+        showCallNotification()
     }
 
     private fun createCallNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
-                "sns_calls",
+                CHANNEL_ID,
                 "SNS Phone Calls",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
@@ -150,7 +180,10 @@ class SNSInCallService : InCallService() {
     }
 
     private fun showCallNotification() {
-        val intent = Intent(this, SNSInCallActivity::class.java).apply {
+        val intent = Intent(
+            this,
+            SNSInCallActivity::class.java
+        ).apply {
             flags =
                 Intent.FLAG_ACTIVITY_NEW_TASK or
                 Intent.FLAG_ACTIVITY_SINGLE_TOP or
@@ -159,13 +192,16 @@ class SNSInCallService : InCallService() {
 
         val pendingIntent = PendingIntent.getActivity(
             this,
-            7001,
+            NOTIFICATION_ID,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or
                 PendingIntent.FLAG_IMMUTABLE
         )
 
-        val notification = NotificationCompat.Builder(this, "sns_calls")
+        val notification = NotificationCompat.Builder(
+            this,
+            CHANNEL_ID
+        )
             .setSmallIcon(android.R.drawable.sym_action_call)
             .setContentTitle("SNS Phone")
             .setContentText("Tap to open call screen")
@@ -176,15 +212,19 @@ class SNSInCallService : InCallService() {
             .setContentIntent(pendingIntent)
             .build()
 
-        runCatching {
+        try {
             getSystemService(NotificationManager::class.java)
-                .notify(7001, notification)
+                .notify(NOTIFICATION_ID, notification)
+        } catch (e: Exception) {
+            Log.e(TAG, "Notification Error", e)
         }
     }
 
     override fun onCallRemoved(call: Call) {
         callbacks.remove(call)?.let {
-            runCatching { call.unregisterCallback(it) }
+            runCatching {
+                call.unregisterCallback(it)
+            }
         }
 
         SNSActiveCall.calls.remove(call)
@@ -197,6 +237,7 @@ class SNSInCallService : InCallService() {
             if (nextCall != null) {
                 SNSActiveCall.lastNumber.value =
                     nextCall.details.handle?.schemeSpecificPart.orEmpty()
+
                 SNSActiveCall.callState.intValue = nextCall.state
                 SNSActiveCall.callEnded.value = false
             }
@@ -208,19 +249,22 @@ class SNSInCallService : InCallService() {
 
             runCatching {
                 getSystemService(NotificationManager::class.java)
-                    .cancel(7001)
+                    .cancel(NOTIFICATION_ID)
             }
         }
 
         super.onCallRemoved(call)
     }
 
-    override fun onCallAudioStateChanged(audioState: CallAudioState) {
+    override fun onCallAudioStateChanged(
+        audioState: CallAudioState
+    ) {
         super.onCallAudioStateChanged(audioState)
 
         SNSActiveCall.route.intValue = audioState.route
         SNSActiveCall.supportedRoutes.intValue =
             audioState.supportedRouteMask
+
         SNSActiveCall.isSpeakerOn.value =
             audioState.route == CallAudioState.ROUTE_SPEAKER
     }
@@ -232,7 +276,9 @@ class SNSInCallService : InCallService() {
             CallAudioState.ROUTE_EARPIECE
         }
 
-        runCatching { setAudioRoute(target) }
+        runCatching {
+            setAudioRoute(target)
+        }
     }
 
     fun mute(on: Boolean) {
@@ -252,7 +298,9 @@ class SNSInCallService : InCallService() {
 
     fun reject(call: Call) {
         if (call.state == Call.STATE_RINGING) {
-            runCatching { call.reject(false, null) }
+            runCatching {
+                call.reject(false, null)
+            }
         }
     }
 
@@ -266,22 +314,30 @@ class SNSInCallService : InCallService() {
     }
 
     fun endCall(call: Call) {
-        runCatching { call.disconnect() }
+        runCatching {
+            call.disconnect()
+        }
     }
 
     fun sendDtmf(call: Call, digit: Char) {
         if (digit in '0'..'9' || digit == '*' || digit == '#') {
-            runCatching { call.playDtmfTone(digit) }
+            runCatching {
+                call.playDtmfTone(digit)
+            }
         }
     }
 
     fun stopDtmf(call: Call) {
-        runCatching { call.stopDtmfTone() }
+        runCatching {
+            call.stopDtmfTone()
+        }
     }
 
     override fun onDestroy() {
         callbacks.forEach { (call, callback) ->
-            runCatching { call.unregisterCallback(callback) }
+            runCatching {
+                call.unregisterCallback(callback)
+            }
         }
 
         callbacks.clear()
@@ -290,17 +346,11 @@ class SNSInCallService : InCallService() {
             instance = null
         }
 
+        Log.d(TAG, "Service Destroyed")
+
         super.onDestroy()
     }
 }
-
-
-
-
-
-
-
-
 
 
 
