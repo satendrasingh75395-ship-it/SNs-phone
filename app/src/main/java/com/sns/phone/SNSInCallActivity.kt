@@ -1,4 +1,3 @@
-
 package com.sns.phone
 
 import android.content.Context
@@ -8,7 +7,10 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.ContactsContract
+import android.provider.Settings
 import android.telecom.Call
+import android.telecom.VideoProfile
+import android.widget.Toast
 import android.widget.VideoView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -16,6 +18,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -43,11 +46,10 @@ private const val SNS_PHOTO_URI = "photo_uri"
 private const val SNS_VIDEO_URI = "video_uri"
 
 private val SNSBlue = Color(0xFF2196F3)
-private val SNSPurple = Color(0xFF8E44AD)
-private val SNSGreen = Color(0xFF16B978)
-private val SNSRed = Color(0xFFE53945)
-private val SNSDark = Color(0xFF101820)
-private val SNSGlass = Color(0x88313B50)
+private val SNSPurple = Color(0xFF7655C8)
+private val SNSGreen = Color(0xFF16A36A)
+private val SNSRed = Color(0xFFE53935)
+private val SNSGlass = Color(0x663D3D43)
 
 private object SNSCallBackgroundState {
     val photoUri = mutableStateOf<String?>(null)
@@ -55,8 +57,45 @@ private object SNSCallBackgroundState {
     var loaded = false
 }
 
-class SNSInCallActivity : ComponentActivity() {
+private object SNSCallUiStyleState {
+    val outlineColor = mutableStateOf(Color.White)
+    val iconColor = mutableStateOf(Color.White)
+    val outlineWidth = mutableFloatStateOf(1.5f)
+    val buttonShape = mutableStateOf("गोल")
+    val backgroundPreset = mutableStateOf("Default")
+    val loaded = mutableStateOf(false)
+}
 
+private fun loadSNSCallUiStyle(context: Context) {
+    if (SNSCallUiStyleState.loaded.value) return
+    val prefs = context.getSharedPreferences(SNS_BG_PREF, Context.MODE_PRIVATE)
+    SNSCallUiStyleState.outlineColor.value =
+        Color(prefs.getLong("control_outline_color", android.graphics.Color.WHITE.toLong()).toULong())
+    SNSCallUiStyleState.iconColor.value =
+        Color(prefs.getLong("control_icon_color", android.graphics.Color.WHITE.toLong()).toULong())
+    SNSCallUiStyleState.outlineWidth.floatValue =
+        prefs.getFloat("control_outline_width", 1.5f).coerceIn(0.5f, 4f)
+    SNSCallUiStyleState.buttonShape.value = prefs.getString("control_button_shape", "गोल") ?: "गोल"
+    SNSCallUiStyleState.backgroundPreset.value = prefs.getString("call_background_preset", "Default") ?: "Default"
+    SNSCallUiStyleState.loaded.value = true
+}
+
+private fun saveSNSCallUiStyle(context: Context) {
+    context.getSharedPreferences(SNS_BG_PREF, Context.MODE_PRIVATE).edit()
+        .putLong("control_outline_color", SNSCallUiStyleState.outlineColor.value.value.toLong())
+        .putLong("control_icon_color", SNSCallUiStyleState.iconColor.value.value.toLong())
+        .putFloat("control_outline_width", SNSCallUiStyleState.outlineWidth.floatValue)
+        .putString("control_button_shape", SNSCallUiStyleState.buttonShape.value)
+        .putString("call_background_preset", SNSCallUiStyleState.backgroundPreset.value)
+        .apply()
+}
+
+private data class SNSCallerInfo(
+    val displayName: String,
+    val photoUri: String?
+)
+
+class SNSInCallActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -71,174 +110,431 @@ class SNSInCallActivity : ComponentActivity() {
 
         setContent {
             MaterialTheme {
-                SNSCallScreen()
+                SNSCallScreen(
+                    onFinish = {
+                        if (SNSActiveCall.isIncomingCall.value) {
+                            runCatching {
+                                startActivity(
+                                    Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                                )
+                            }
+                        }
+                        finish()
+                    }
+                )
             }
         }
     }
 }
 
 @Composable
-private fun SNSCallScreen() {
+private fun SNSCallScreen(onFinish: () -> Unit) {
     val context = LocalContext.current
-
+    LaunchedEffect(Unit) { loadSNSCallUiStyle(context) }
+    var showCallCustomize by remember { mutableStateOf(false) }
     val call by SNSActiveCall.currentCall
     val callEnded by SNSActiveCall.callEnded
 
     val number = call?.details?.handle?.schemeSpecificPart
-        ?: SNSActiveCall.lastNumber.value.ifBlank {
-            "Unknown number"
-        }
+        ?: SNSActiveCall.lastNumber.value.ifBlank { "Unknown number" }
+
+    val callerInfo = remember(number) {
+        lookupSNSCaller(context, number)
+    }
+    val displayName = callerInfo.displayName
 
     var seconds by remember { mutableIntStateOf(0) }
     var showDialpad by remember { mutableStateOf(false) }
     var muted by remember { mutableStateOf(false) }
     var speakerOn by remember { mutableStateOf(false) }
     var held by remember { mutableStateOf(false) }
-
-    LaunchedEffect(call) {
-        seconds = 0
-
-        while (true) {
-            delay(1000)
-
-            if (call?.state == Call.STATE_ACTIVE) {
-                seconds++
-            }
-        }
-    }
+    var showNotes by remember { mutableStateOf(false) }
+    var notes by remember { mutableStateOf("") }
+    var recordingNotice by remember { mutableStateOf(false) }
 
     val isIncoming = call?.state == Call.STATE_RINGING
-
     val isEnded = callEnded ||
         call?.state == Call.STATE_DISCONNECTED ||
         call?.state == Call.STATE_DISCONNECTING ||
         call == null
 
+    LaunchedEffect(call) {
+        seconds = 0
+        while (true) {
+            delay(1000)
+            if (call?.state == Call.STATE_ACTIVE) seconds++
+        }
+    }
+
+    // Call-ended screen remains visible for 4.5 seconds, never longer than 5 seconds.
+    LaunchedEffect(isEnded) {
+        if (isEnded) {
+            delay(4500)
+            onFinish()
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(SNSDark)
+            .background(Color(0xFF100F18))
     ) {
-        SNSPhoneCallBackgroundLayerV2()
+        SNSPhoneCallBackgroundLayer()
 
         when {
-            isEnded -> {
-                SNSCallEndedScreen(
-                    number = number,
-                    onCallAgain = {
-                        context.startActivity(
-                            Intent(
-                                Intent.ACTION_DIAL,
-                                Uri.parse("tel:$number")
-                            )
-                        )
-                    },
-                    onMessage = {
-                        context.startActivity(
-                            Intent(
-                                Intent.ACTION_SENDTO,
-                                Uri.parse("smsto:$number")
-                            )
-                        )
-                    },
-                    onAddContact = {
-                        val intent = Intent(
-                            ContactsContract.Intents.Insert.ACTION
-                        ).apply {
-                            type = ContactsContract.RawContacts.CONTENT_TYPE
-                            putExtra(
-                                ContactsContract.Intents.Insert.PHONE,
-                                number
-                            )
-                        }
-                        context.startActivity(intent)
+            isEnded -> SNSCallEndedScreen(
+                displayName = displayName,
+                number = number,
+                photoUri = callerInfo.photoUri,
+                onCallAgain = {
+                    context.startActivity(
+                        Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(number)}"))
+                    )
+                    onFinish()
+                },
+                onMessage = {
+                    context.startActivity(
+                        Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${Uri.encode(number)}"))
+                    )
+                    onFinish()
+                },
+                onAddContact = {
+                    val intent = Intent(ContactsContract.Intents.Insert.ACTION).apply {
+                        type = ContactsContract.RawContacts.CONTENT_TYPE
+                        putExtra(ContactsContract.Intents.Insert.PHONE, number)
                     }
-                )
-            }
+                    context.startActivity(intent)
+                    onFinish()
+                },
+                onAddTag = {
+                    Toast.makeText(context, "Add Tag सुविधा Contacts/Call details में उपलब्ध होगी।", Toast.LENGTH_SHORT).show()
+                },
+                onBlock = {
+                    runCatching {
+                        context.startActivity(Intent(Settings.ACTION_MANAGE_BLOCKED_NUMBERS))
+                    }.onFailure {
+                        Toast.makeText(context, "Blocked Numbers सेटिंग इस फोन में उपलब्ध नहीं है।", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            )
 
-            isIncoming -> {
-                SNSIncomingScreen(
-                    number = number,
-                    onAnswer = {
-                        call?.let {
-                            SNSInCallService.instance?.answer(it)
-                        }
-                    },
-                    onReject = {
-                        call?.let {
-                            SNSInCallService.instance?.reject(it)
-                        }
-                    }
-                )
-            }
+            isIncoming -> SNSIncomingScreen(
+                displayName = displayName,
+                number = number,
+                photoUri = callerInfo.photoUri,
+                onAnswer = { call?.let { SNSInCallService.instance?.answer(it) } },
+                onReject = { call?.let { SNSInCallService.instance?.reject(it) } }
+            )
 
-            else -> {
-                SNSActiveCallScreen(
-                    number = number,
-                    seconds = seconds,
-                    muted = muted,
-                    speakerOn = speakerOn,
-                    held = held,
-                    showDialpad = showDialpad,
-                    onMute = {
-                        muted = !muted
-                        SNSInCallService.instance?.mute(muted)
-                    },
-                    onSpeaker = {
-                        speakerOn = !speakerOn
-                        SNSInCallService.instance?.speaker(speakerOn)
-                    },
-                    onHold = {
-                        call?.let {
-                            held = !held
-                            SNSInCallService.instance?.hold(it)
-                        }
-                    },
-                    onKeypad = {
-                        showDialpad = !showDialpad
-                    },
-                    onEnd = {
-                        call?.let {
-                            SNSInCallService.instance?.endCall(it)
-                        }
-                    },
-                    onDtmf = { digit ->
-                        call?.let {
-                            SNSInCallService.instance?.sendDtmf(it, digit)
-                            SNSInCallService.instance?.stopDtmf(it)
+            else -> SNSActiveCallScreen(
+                displayName = displayName,
+                number = number,
+                photoUri = callerInfo.photoUri,
+                seconds = seconds,
+                muted = muted,
+                speakerOn = speakerOn,
+                held = held,
+                showDialpad = showDialpad,
+                onMute = {
+                    muted = !muted
+                    SNSInCallService.instance?.mute(muted)
+                },
+                onSpeaker = {
+                    speakerOn = !speakerOn
+                    SNSInCallService.instance?.speaker(speakerOn)
+                },
+                onHold = {
+                    call?.let {
+                        held = !held
+                        SNSInCallService.instance?.hold(it)
+                    }
+                },
+                onKeypad = { showDialpad = !showDialpad },
+                onEnd = { call?.let { SNSInCallService.instance?.endCall(it) } },
+                onDtmf = { digit ->
+                    call?.let {
+                        SNSInCallService.instance?.sendDtmf(it, digit)
+                        SNSInCallService.instance?.stopDtmf(it)
+                    }
+                },
+                onAddCall = {
+                    context.startActivity(Intent(Intent.ACTION_DIAL))
+                },
+                onBluetooth = {
+                    runCatching {
+                        context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+                    }
+                },
+                onVideo = {
+                    call?.let { activeCall ->
+                        runCatching {
+                            activeCall.videoCall?.sendSessionModifyRequest(
+                                VideoProfile(VideoProfile.STATE_BIDIRECTIONAL)
+                            )
+                        }.onFailure {
+                            Toast.makeText(context, "Video call इस नेटवर्क/डिवाइस पर उपलब्ध नहीं है।", Toast.LENGTH_SHORT).show()
                         }
                     }
-                )
-            }
+                },
+                onNotes = { showNotes = true },
+                onRecording = { recordingNotice = true }
+            )
         }
 
-        SNSCallBackgroundSettingsButton(
+        SNSCallOverflowMenu(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(top = 28.dp, end = 16.dp)
+                .padding(top = 28.dp, end = 16.dp),
+            onCustomize = { showCallCustomize = true }
+        )
+    }
+
+    if (showCallCustomize) {
+        SNSCallCustomizeDialog(
+            onDismiss = { showCallCustomize = false }
+        )
+    }
+
+    if (showNotes) {
+        AlertDialog(
+            onDismissRequest = { showNotes = false },
+            title = { Text("Call Notes") },
+            text = {
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = { notes = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 3,
+                    placeholder = { Text("इस कॉल के नोट्स लिखें") }
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showNotes = false }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNotes = false }) { Text("Close") }
+            }
+        )
+    }
+
+    if (recordingNotice) {
+        AlertDialog(
+            onDismissRequest = { recordingNotice = false },
+            title = { Text("Call Recording") },
+            text = {
+                Text("इस स्क्रीन का Recording बटन अभी केवल स्थिति दिखाता है। Android और डिवाइस की अनुमति के बिना कॉल ऑडियो रिकॉर्डिंग शुरू नहीं की जाती।")
+            },
+            confirmButton = {
+                TextButton(onClick = { recordingNotice = false }) { Text("OK") }
+            }
         )
     }
 }
 
-/* नया नाम: पुराने duplicate function से टकराव नहीं होगा। */
-@Composable
-private fun SNSPhoneCallBackgroundLayerV2() {
-    val context = LocalContext.current
 
-    val prefs = remember {
-        context.getSharedPreferences(
-            SNS_BG_PREF,
-            Context.MODE_PRIVATE
+@Composable
+private fun SNSCallCustomizeDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    loadSNSCallUiStyle(context)
+
+    val outlineColors = listOf(
+        "सफेद" to Color.White,
+        "काला" to Color.Black,
+        "नीला" to Color(0xFF2196F3),
+        "हरा" to Color(0xFF16A36A),
+        "बैंगनी" to Color(0xFFB388FF),
+        "लाल" to Color(0xFFE53935)
+    )
+    val iconColors = listOf(
+        "सफेद" to Color.White,
+        "काला" to Color.Black,
+        "नीला" to Color(0xFF64B5F6),
+        "पीला" to Color(0xFFFFD54F)
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Call Screen Customize") },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("कॉल स्क्रीन बैकग्राउंड")
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    listOf("Default", "Blue", "Green", "Purple", "Black").chunked(2).forEach { rowItems ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            rowItems.forEach { preset ->
+                                FilterChip(
+                                    selected = SNSCallUiStyleState.backgroundPreset.value == preset,
+                                    onClick = {
+                                        SNSCallUiStyleState.backgroundPreset.value = preset
+                                        SNSCallBackgroundState.photoUri.value = null
+                                        SNSCallBackgroundState.videoUri.value = null
+                                        context.getSharedPreferences(SNS_BG_PREF, Context.MODE_PRIVATE)
+                                            .edit()
+                                            .remove(SNS_PHOTO_URI)
+                                            .remove(SNS_VIDEO_URI)
+                                            .apply()
+                                        saveSNSCallUiStyle(context)
+                                    },
+                                    label = { Text(preset) }
+                                )
+                            }
+                        }
+                    }
+                }
+                Text("बॉर्डर का रंग")
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    outlineColors.chunked(3).forEach { rowItems ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            rowItems.forEach { (name, color) ->
+                                FilterChip(
+                                    selected = SNSCallUiStyleState.outlineColor.value == color,
+                                    onClick = {
+                                        SNSCallUiStyleState.outlineColor.value = color
+                                        saveSNSCallUiStyle(context)
+                                    },
+                                    label = { Text(name) }
+                                )
+                            }
+                        }
+                    }
+                }
+                Text("सिंबल का रंग")
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    iconColors.forEach { (name, color) ->
+                        FilterChip(
+                            selected = SNSCallUiStyleState.iconColor.value == color,
+                            onClick = {
+                                SNSCallUiStyleState.iconColor.value = color
+                                saveSNSCallUiStyle(context)
+                            },
+                            label = { Text(name) }
+                        )
+                    }
+                }
+                Text("बॉर्डर की मोटाई: ${"%.1f".format(SNSCallUiStyleState.outlineWidth.floatValue)}")
+                Slider(
+                    value = SNSCallUiStyleState.outlineWidth.floatValue,
+                    onValueChange = {
+                        SNSCallUiStyleState.outlineWidth.floatValue = it
+                        saveSNSCallUiStyle(context)
+                    },
+                    valueRange = 0.5f..4f
+                )
+                Text("बटन का आकार")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = SNSCallUiStyleState.buttonShape.value == "गोल",
+                        onClick = {
+                            SNSCallUiStyleState.buttonShape.value = "गोल"
+                            saveSNSCallUiStyle(context)
+                        },
+                        label = { Text("गोल") }
+                    )
+                    FilterChip(
+                        selected = SNSCallUiStyleState.buttonShape.value == "चौकोर",
+                        onClick = {
+                            SNSCallUiStyleState.buttonShape.value = "चौकोर"
+                            saveSNSCallUiStyle(context)
+                        },
+                        label = { Text("चौकोर") }
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("हो गया") }
+        }
+    )
+}
+
+private fun lookupSNSCaller(context: Context, number: String): SNSCallerInfo {
+    if (number.isBlank() || number == "Unknown number") {
+        return SNSCallerInfo(number.ifBlank { "Unknown number" }, null)
+    }
+
+    return runCatching {
+        val uri = Uri.withAppendedPath(
+            ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
+            Uri.encode(number)
         )
+        context.contentResolver.query(
+            uri,
+            arrayOf(
+                ContactsContract.PhoneLookup.DISPLAY_NAME,
+                ContactsContract.PhoneLookup.PHOTO_URI
+            ),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val name = cursor.getString(0).orEmpty()
+                val photo = cursor.getString(1)
+                if (name.isNotBlank()) SNSCallerInfo(name, photo)
+                else SNSCallerInfo(number, photo)
+            } else SNSCallerInfo(number, null)
+        } ?: SNSCallerInfo(number, null)
+    }.getOrDefault(SNSCallerInfo(number, null))
+}
+
+@Composable
+private fun SNSCallerAvatar(
+    displayName: String,
+    photoUri: String?,
+    size: androidx.compose.ui.unit.Dp,
+    darkStyle: Boolean = true
+) {
+    val context = LocalContext.current
+    val bitmap = remember(photoUri) {
+        if (photoUri.isNullOrBlank()) null
+        else runCatching {
+            context.contentResolver.openInputStream(Uri.parse(photoUri))?.use {
+                BitmapFactory.decodeStream(it)
+            }
+        }.getOrNull()
+    }
+
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(
+                Brush.linearGradient(
+                    listOf(SNSBlue, SNSPurple)
+                )
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap.asImageBitmap(),
+                contentDescription = "Contact photo",
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            Icon(
+                Icons.Default.Person,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(size * 0.58f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun SNSPhoneCallBackgroundLayer() {
+    val context = LocalContext.current
+    val prefs = remember {
+        context.getSharedPreferences(SNS_BG_PREF, Context.MODE_PRIVATE)
     }
 
     if (!SNSCallBackgroundState.loaded) {
-        SNSCallBackgroundState.photoUri.value =
-            prefs.getString(SNS_PHOTO_URI, null)
-
-        SNSCallBackgroundState.videoUri.value =
-            prefs.getString(SNS_VIDEO_URI, null)
-
+        SNSCallBackgroundState.photoUri.value = prefs.getString(SNS_PHOTO_URI, null)
+        SNSCallBackgroundState.videoUri.value = prefs.getString(SNS_VIDEO_URI, null)
         SNSCallBackgroundState.loaded = true
     }
 
@@ -246,15 +542,17 @@ private fun SNSPhoneCallBackgroundLayerV2() {
     val videoUri by SNSCallBackgroundState.videoUri
 
     Box(
-        modifier = Modifier
+        Modifier
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    listOf(
-                        Color(0xFF172B4D),
-                        Color(0xFF512DA8),
-                        Color(0xFF162447)
-                    )
+                    when (SNSCallUiStyleState.backgroundPreset.value) {
+                        "Blue" -> listOf(Color(0xFF071D49), Color(0xFF1565C0), Color(0xFF08152E))
+                        "Green" -> listOf(Color(0xFF063B2B), Color(0xFF159B68), Color(0xFF08251D))
+                        "Purple" -> listOf(Color(0xFF261044), Color(0xFF7655C8), Color(0xFF160D2B))
+                        "Black" -> listOf(Color(0xFF000000), Color(0xFF25252B), Color(0xFF000000))
+                        else -> listOf(Color(0xFF11101D), Color(0xFF172E56), Color(0xFF302052), Color(0xFF160F19))
+                    }
                 )
             )
     ) {
@@ -276,14 +574,11 @@ private fun SNSPhoneCallBackgroundLayerV2() {
         } else if (!photoUri.isNullOrEmpty()) {
             val bitmap = remember(photoUri) {
                 runCatching {
-                    context.contentResolver.openInputStream(
-                        Uri.parse(photoUri)
-                    )?.use {
+                    context.contentResolver.openInputStream(Uri.parse(photoUri))?.use {
                         BitmapFactory.decodeStream(it)
                     }
                 }.getOrNull()
             }
-
             if (bitmap != null) {
                 Image(
                     bitmap = bitmap.asImageBitmap(),
@@ -292,29 +587,20 @@ private fun SNSPhoneCallBackgroundLayerV2() {
                 )
             }
         }
-
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0x99081425))
-        )
+        Box(Modifier.fillMaxSize().background(Color(0x990A0A14)))
     }
 }
 
 @Composable
-private fun SNSCallBackgroundSettingsButton(
-    modifier: Modifier = Modifier
+private fun SNSCallOverflowMenu(
+    modifier: Modifier = Modifier,
+    onCustomize: () -> Unit
 ) {
     val context = LocalContext.current
-
     val prefs = remember {
-        context.getSharedPreferences(
-            SNS_BG_PREF,
-            Context.MODE_PRIVATE
-        )
+        context.getSharedPreferences(SNS_BG_PREF, Context.MODE_PRIVATE)
     }
-
-    var showMenu by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(false) }
 
     val photoPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -326,10 +612,8 @@ private fun SNSCallBackgroundSettingsButton(
                     Intent.FLAG_GRANT_READ_URI_PERMISSION
                 )
             }
-
             SNSCallBackgroundState.photoUri.value = uri.toString()
             SNSCallBackgroundState.videoUri.value = null
-
             prefs.edit()
                 .putString(SNS_PHOTO_URI, uri.toString())
                 .remove(SNS_VIDEO_URI)
@@ -347,10 +631,8 @@ private fun SNSCallBackgroundSettingsButton(
                     Intent.FLAG_GRANT_READ_URI_PERMISSION
                 )
             }
-
             SNSCallBackgroundState.videoUri.value = uri.toString()
             SNSCallBackgroundState.photoUri.value = null
-
             prefs.edit()
                 .putString(SNS_VIDEO_URI, uri.toString())
                 .remove(SNS_PHOTO_URI)
@@ -358,58 +640,57 @@ private fun SNSCallBackgroundSettingsButton(
         }
     }
 
-    Box(modifier = modifier) {
+    Box(modifier) {
         IconButton(
-            onClick = { showMenu = true },
+            onClick = { expanded = true },
             modifier = Modifier
-                .size(46.dp)
+                .size(44.dp)
                 .clip(CircleShape)
-                .background(Color(0xAA26364A))
+                .background(Color(0xAA22222C))
         ) {
+            // Three-dot menu replaces the gear icon.
             Icon(
-                Icons.Default.Settings,
-                contentDescription = "Call background settings",
+                Icons.Default.MoreVert,
+                contentDescription = "More options",
                 tint = Color.White
             )
         }
 
         DropdownMenu(
-            expanded = showMenu,
-            onDismissRequest = { showMenu = false }
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
         ) {
             DropdownMenuItem(
-                text = { Text("फोटो लगाएँ") },
-                leadingIcon = {
-                    Icon(Icons.Default.Image, contentDescription = null)
-                },
+                text = { Text("Customize Call Screen") },
+                leadingIcon = { Icon(Icons.Default.Tune, null) },
                 onClick = {
-                    showMenu = false
+                    expanded = false
+                    onCustomize()
+                }
+            )
+            DropdownMenuItem(
+                text = { Text("फोटो लगाएँ") },
+                leadingIcon = { Icon(Icons.Default.Image, null) },
+                onClick = {
+                    expanded = false
                     photoPicker.launch(arrayOf("image/*"))
                 }
             )
-
             DropdownMenuItem(
                 text = { Text("वीडियो लगाएँ") },
-                leadingIcon = {
-                    Icon(Icons.Default.Videocam, contentDescription = null)
-                },
+                leadingIcon = { Icon(Icons.Default.Videocam, null) },
                 onClick = {
-                    showMenu = false
+                    expanded = false
                     videoPicker.launch(arrayOf("video/*"))
                 }
             )
-
             DropdownMenuItem(
                 text = { Text("बैकग्राउंड हटाएँ") },
-                leadingIcon = {
-                    Icon(Icons.Default.Delete, contentDescription = null)
-                },
+                leadingIcon = { Icon(Icons.Default.Delete, null) },
                 onClick = {
-                    showMenu = false
-
+                    expanded = false
                     SNSCallBackgroundState.photoUri.value = null
                     SNSCallBackgroundState.videoUri.value = null
-
                     prefs.edit()
                         .remove(SNS_PHOTO_URI)
                         .remove(SNS_VIDEO_URI)
@@ -422,63 +703,51 @@ private fun SNSCallBackgroundSettingsButton(
 
 @Composable
 private fun SNSIncomingScreen(
+    displayName: String,
     number: String,
+    photoUri: String?,
     onAnswer: () -> Unit,
     onReject: () -> Unit
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 28.dp, vertical = 90.dp),
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        Color(0xFFF7F8FF),
+                        Color(0xFFDCEBFF),
+                        Color(0xFFB7C9F5),
+                        Color(0xFF7C83D6)
+                    )
+                )
+            )
+            .padding(horizontal = 28.dp, vertical = 92.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                "INCOMING CALL",
-                color = Color.White,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold
-            )
-
-            Spacer(Modifier.height(32.dp))
-
-            Box(
-                modifier = Modifier
-                    .size(112.dp)
-                    .clip(CircleShape)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(SNSBlue, SNSPurple)
-                        )
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Default.Person,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(65.dp)
-                )
-            }
-
-            Spacer(Modifier.height(22.dp))
-
-            Text(
-                number,
-                color = Color.White,
-                fontSize = 27.sp,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center
-            )
-
-            Spacer(Modifier.height(8.dp))
-
-            Text(
-                "आपको कॉल आ रही है...",
-                color = Color.White.copy(alpha = 0.85f),
+                "Incoming call",
+                color = Color(0xFF33334A),
                 fontSize = 16.sp
             )
+            Spacer(Modifier.height(38.dp))
+            SNSCallerAvatar(displayName, photoUri, 116.dp)
+            Spacer(Modifier.height(22.dp))
+            Text(
+                displayName,
+                color = Color(0xFF171727),
+                fontSize = 29.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center
+            )
+            if (displayName != number) {
+                Spacer(Modifier.height(5.dp))
+                Text(number, color = Color(0xFF42425A), fontSize = 15.sp)
+            }
+            Spacer(Modifier.height(18.dp))
+            Text("मोबाइल कॉल", color = Color(0xFF55556A), fontSize = 14.sp)
         }
 
         Row(
@@ -486,32 +755,50 @@ private fun SNSIncomingScreen(
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                CallCircleButton(
-                    icon = Icons.Default.CallEnd,
-                    color = SNSRed,
-                    onClick = onReject
-                )
-                Spacer(Modifier.height(10.dp))
-                Text("Reject", color = Color.White)
-            }
-
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                CallCircleButton(
-                    icon = Icons.Default.Call,
-                    color = SNSGreen,
-                    onClick = onAnswer
-                )
-                Spacer(Modifier.height(10.dp))
-                Text("Answer", color = Color.White)
-            }
+            IncomingActionButton(
+                icon = Icons.Default.CallEnd,
+                label = "Decline",
+                color = SNSRed,
+                onClick = onReject
+            )
+            IncomingActionButton(
+                icon = Icons.Default.Call,
+                label = "Answer",
+                color = SNSGreen,
+                onClick = onAnswer
+            )
         }
     }
 }
 
 @Composable
+private fun IncomingActionButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    color: Color,
+    onClick: () -> Unit
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier
+                .size(72.dp)
+                .clip(CircleShape)
+                .background(color)
+                .clickable { onClick() },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(32.dp))
+        }
+        Spacer(Modifier.height(9.dp))
+        Text(label, color = Color(0xFF27273A), fontSize = 14.sp)
+    }
+}
+
+@Composable
 private fun SNSActiveCallScreen(
+    displayName: String,
     number: String,
+    photoUri: String?,
     seconds: Int,
     muted: Boolean,
     speakerOn: Boolean,
@@ -522,176 +809,156 @@ private fun SNSActiveCallScreen(
     onHold: () -> Unit,
     onKeypad: () -> Unit,
     onEnd: () -> Unit,
-    onDtmf: (Char) -> Unit
+    onDtmf: (Char) -> Unit,
+    onAddCall: () -> Unit,
+    onBluetooth: () -> Unit,
+    onVideo: () -> Unit,
+    onNotes: () -> Unit,
+    onRecording: () -> Unit
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 24.dp, vertical = 82.dp),
+            .padding(horizontal = 20.dp, vertical = 76.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            if (held) "CALL ON HOLD" else "SNS PHONE",
-            color = Color.White,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.Bold
-        )
-
-        Spacer(Modifier.height(25.dp))
-
-        Box(
-            modifier = Modifier
-                .size(105.dp)
-                .clip(CircleShape)
-                .background(
-                    Brush.linearGradient(
-                        listOf(SNSBlue, SNSPurple)
-                    )
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                Icons.Default.Person,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(62.dp)
-            )
-        }
-
-        Spacer(Modifier.height(20.dp))
-
-        Text(
-            number,
-            color = Color.White,
-            fontSize = 25.sp,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center
-        )
-
-        Spacer(Modifier.height(8.dp))
-
-        Text(
-            if (held) "On hold"
-            else "Connected • ${formatSNSCallTime(seconds)}",
+            if (held) "On hold" else "Call in progress",
             color = Color.White.copy(alpha = 0.9f),
             fontSize = 16.sp
         )
-
         Spacer(Modifier.height(28.dp))
+        SNSCallerAvatar(displayName, photoUri, 94.dp)
+        Spacer(Modifier.height(18.dp))
+        Text(
+            displayName,
+            color = Color.White,
+            fontSize = 27.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
+        )
+        if (displayName != number) {
+            Text(number, color = Color.White.copy(alpha = 0.82f), fontSize = 15.sp)
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            if (held) "Call on hold" else formatSNSCallTime(seconds),
+            color = Color.White.copy(alpha = 0.9f),
+            fontSize = 16.sp
+        )
+        Spacer(Modifier.height(34.dp))
 
         if (showDialpad) {
-            SNSCallDialpad(onDtmf = onDtmf)
+            SNSCallDialpad(onDtmf)
         } else {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(26.dp))
-                    .background(SNSGlass)
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    SNSControlButton(
-                        icon = if (muted) Icons.Default.MicOff
-                        else Icons.Default.Mic,
-                        label = if (muted) "Unmute" else "Mute",
-                        selected = muted,
-                        onClick = onMute
-                    )
-
-                    SNSControlButton(
-                        icon = Icons.Default.Dialpad,
-                        label = "Keypad",
-                        onClick = onKeypad
-                    )
-
-                    SNSControlButton(
-                        icon = Icons.Default.VolumeUp,
-                        label = "Speaker",
-                        selected = speakerOn,
-                        onClick = onSpeaker
-                    )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    SNSGridControl(Icons.Default.RadioButtonChecked, "Recording", onClick = onRecording)
+                    SNSGridControl(Icons.Default.Pause, if (held) "Resume" else "Hold", selected = held, onClick = onHold)
+                    SNSGridControl(Icons.Default.Add, "Add call", onClick = onAddCall)
                 }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    SNSControlButton(
-                        icon = Icons.Default.Pause,
-                        label = if (held) "Resume" else "Hold",
-                        selected = held,
-                        onClick = onHold
-                    )
-
-                    SNSControlButton(
-                        icon = Icons.Default.PersonAdd,
-                        label = "Add call",
-                        onClick = {}
-                    )
-
-                    SNSControlButton(
-                        icon = Icons.Default.Bluetooth,
-                        label = "Bluetooth",
-                        onClick = {}
-                    )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    SNSGridControl(if (muted) Icons.Default.MicOff else Icons.Default.Mic, "Mute", selected = muted, onClick = onMute)
+                    SNSGridControl(Icons.Default.Videocam, "Video call", onClick = onVideo)
+                    SNSGridControl(Icons.Default.Notes, "Notes", onClick = onNotes)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    SNSGridControl(Icons.Default.VolumeUp, "Speaker", selected = speakerOn, onClick = onSpeaker)
+                    SNSGridControl(Icons.Default.CallEnd, "End", isEnd = true, onClick = onEnd)
+                    SNSGridControl(Icons.Default.Dialpad, "Dial pad", onClick = onKeypad)
                 }
             }
         }
+    }
+}
 
-        Spacer(Modifier.weight(1f))
-
-        CallCircleButton(
-            icon = Icons.Default.CallEnd,
-            color = SNSRed,
-            onClick = onEnd,
-            size = 70.dp
+@Composable
+private fun SNSGridControl(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    selected: Boolean = false,
+    isEnd: Boolean = false,
+    onClick: () -> Unit
+) {
+    val context = LocalContext.current
+    loadSNSCallUiStyle(context)
+    val shape = if (SNSCallUiStyleState.buttonShape.value == "चौकोर") {
+        RoundedCornerShape(17.dp)
+    } else {
+        CircleShape
+    }
+    Column(
+        modifier = Modifier.width(88.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .size(if (isEnd) 82.dp else 72.dp)
+                .clip(shape)
+                .background(
+                    when {
+                        isEnd -> SNSRed
+                        selected -> Color(0xFFF4F4F7)
+                        else -> Color(0x6644444D)
+                    }
+                )
+                .border(
+                    width = SNSCallUiStyleState.outlineWidth.floatValue.dp,
+                    color = SNSCallUiStyleState.outlineColor.value,
+                    shape = shape
+                )
+                .clickable { onClick() },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                icon,
+                contentDescription = label,
+                tint = if (selected) Color(0xFF24242B) else SNSCallUiStyleState.iconColor.value,
+                modifier = Modifier.size(if (isEnd) 34.dp else 30.dp)
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            label,
+            color = Color.White,
+            fontSize = 13.sp,
+            textAlign = TextAlign.Center,
+            maxLines = 2
         )
     }
 }
 
 @Composable
-private fun SNSCallDialpad(
-    onDtmf: (Char) -> Unit
-) {
+private fun SNSCallDialpad(onDtmf: (Char) -> Unit) {
     val keys = listOf(
         listOf('1', '2', '3'),
         listOf('4', '5', '6'),
         listOf('7', '8', '9'),
         listOf('*', '0', '#')
     )
-
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
-            .background(Color(0xAA18283D))
+            .background(Color(0xAA181820))
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         keys.forEach { row ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 row.forEach { digit ->
                     Box(
-                        modifier = Modifier
-                            .size(58.dp)
+                        Modifier
+                            .size(56.dp)
                             .clip(CircleShape)
-                            .background(Color(0x553F6B9A))
+                            .background(Color(0x665C5C68))
                             .clickable { onDtmf(digit) },
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            digit.toString(),
-                            color = Color.White,
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Text(digit.toString(), color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -701,152 +968,89 @@ private fun SNSCallDialpad(
 
 @Composable
 private fun SNSCallEndedScreen(
+    displayName: String,
     number: String,
+    photoUri: String?,
     onCallAgain: () -> Unit,
     onMessage: () -> Unit,
-    onAddContact: () -> Unit
+    onAddContact: () -> Unit,
+    onAddTag: () -> Unit,
+    onBlock: () -> Unit
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(28.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+            .background(Color.White)
+            .padding(horizontal = 24.dp, vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(
-            modifier = Modifier
-                .size(105.dp)
-                .clip(CircleShape)
-                .background(
-                    Brush.linearGradient(
-                        listOf(SNSPurple, SNSBlue)
-                    )
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                Icons.Default.CallEnd,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(52.dp)
-            )
-        }
-
-        Spacer(Modifier.height(24.dp))
-
+        Spacer(Modifier.height(8.dp))
         Text(
-            "Call Ended",
-            color = Color.White,
-            fontSize = 27.sp,
-            fontWeight = FontWeight.Bold
+            "Call ended",
+            color = Color(0xFFB46B70),
+            fontSize = 28.sp,
+            fontWeight = FontWeight.Normal
         )
-
-        Spacer(Modifier.height(12.dp))
-
+        Spacer(Modifier.height(88.dp))
         Text(
-            number,
-            color = Color.White,
-            fontSize = 20.sp,
+            displayName,
+            color = Color(0xFF171717),
+            fontSize = 34.sp,
+            fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
         )
-
-        Spacer(Modifier.height(35.dp))
-
+        if (displayName != number) {
+            Spacer(Modifier.height(8.dp))
+            Text(number, color = Color(0xFF333333), fontSize = 19.sp)
+        }
+        Spacer(Modifier.weight(1f))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            SNSControlButton(
-                icon = Icons.Default.Call,
-                label = "Call",
-                onClick = onCallAgain
-            )
-
-            SNSControlButton(
-                icon = Icons.Default.Message,
-                label = "Message",
-                onClick = onMessage
-            )
-
-            SNSControlButton(
-                icon = Icons.Default.PersonAdd,
-                label = "Add contact",
-                onClick = onAddContact
-            )
+            Text("Block", color = Color(0xFF444444), fontSize = 16.sp, modifier = Modifier.clickable { onBlock() })
+            Text("Add to Contacts", color = Color(0xFF444444), fontSize = 16.sp, modifier = Modifier.clickable { onAddContact() })
+            Text("Add tag", color = Color(0xFF444444), fontSize = 16.sp, modifier = Modifier.clickable { onAddTag() })
         }
+        Spacer(Modifier.height(72.dp))
+        val context = LocalContext.current
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            EndActionCircle("C", SNSGreen, onCallAgain)
+            EndActionCircle("M", SNSBlue, onMessage)
+            EndActionCircle("V", SNSGreen) {
+                Toast.makeText(context, "Video call विकल्प उपलब्ध कॉल ऐप से शुरू करें।", Toast.LENGTH_SHORT).show()
+            }
+        }
+        Spacer(Modifier.height(105.dp))
     }
 }
 
 @Composable
-private fun SNSControlButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+private fun EndActionCircle(
     label: String,
-    selected: Boolean = false,
+    color: Color,
     onClick: () -> Unit
 ) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .width(82.dp)
-            .clickable { onClick() }
-    ) {
-        Box(
-            modifier = Modifier
-                .size(54.dp)
-                .clip(CircleShape)
-                .background(
-                    if (selected) SNSBlue
-                    else Color(0x663D5B7A)
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                icon,
-                contentDescription = label,
-                tint = Color.White,
-                modifier = Modifier.size(25.dp)
-            )
-        }
-
-        Spacer(Modifier.height(7.dp))
-
-        Text(
-            label,
-            color = Color.White,
-            fontSize = 12.sp,
-            textAlign = TextAlign.Center
-        )
-    }
-}
-
-@Composable
-private fun CallCircleButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    color: Color,
-    onClick: () -> Unit,
-    size: androidx.compose.ui.unit.Dp = 66.dp
-) {
     Box(
-        modifier = Modifier
-            .size(size)
+        Modifier
+            .size(86.dp)
             .clip(CircleShape)
             .background(color)
             .clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = Color.White,
-            modifier = Modifier.size(size * 0.43f)
-        )
+        Text(label, color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Medium)
     }
 }
 
 private fun formatSNSCallTime(seconds: Int): String {
     val minutes = seconds / 60
     val remainingSeconds = seconds % 60
-
     return "%02d:%02d".format(minutes, remainingSeconds)
 }
 
