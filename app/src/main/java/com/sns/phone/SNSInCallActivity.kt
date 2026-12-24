@@ -111,8 +111,9 @@ fun SNSCallScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(SNSDark)
+        
     ) {
+        SNSCallBackgroundLayer()
         when {
             state == Call.STATE_RINGING -> {
                 SNSIncomingScreen(
@@ -123,7 +124,8 @@ fun SNSCallScreen(
                         call?.let {
                             service?.answer(it)
                         }
-                    },
+                    
+                  },
                     onReject = {
                         call?.let {
                             service?.reject(it)
