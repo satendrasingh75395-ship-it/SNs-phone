@@ -1,3 +1,4 @@
+
 package com.sns.phone
 
 import android.content.Context
@@ -84,7 +85,9 @@ private fun SNSCallScreen() {
     val callEnded by SNSActiveCall.callEnded
 
     val number = call?.details?.handle?.schemeSpecificPart
-        ?: SNSActiveCall.lastNumber.value.ifBlank { "Unknown number" }
+        ?: SNSActiveCall.lastNumber.value.ifBlank {
+            "Unknown number"
+        }
 
     var seconds by remember { mutableIntStateOf(0) }
     var showDialpad by remember { mutableStateOf(false) }
@@ -116,25 +119,27 @@ private fun SNSCallScreen() {
             .fillMaxSize()
             .background(SNSDark)
     ) {
-        SNSCallBackgroundLayer()
+        SNSPhoneCallBackgroundLayerV2()
 
         when {
             isEnded -> {
                 SNSCallEndedScreen(
                     number = number,
                     onCallAgain = {
-                        val intent = Intent(
-                            Intent.ACTION_DIAL,
-                            Uri.parse("tel:$number")
+                        context.startActivity(
+                            Intent(
+                                Intent.ACTION_DIAL,
+                                Uri.parse("tel:$number")
+                            )
                         )
-                        context.startActivity(intent)
                     },
                     onMessage = {
-                        val intent = Intent(
-                            Intent.ACTION_SENDTO,
-                            Uri.parse("smsto:$number")
+                        context.startActivity(
+                            Intent(
+                                Intent.ACTION_SENDTO,
+                                Uri.parse("smsto:$number")
+                            )
                         )
-                        context.startActivity(intent)
                     },
                     onAddContact = {
                         val intent = Intent(
@@ -215,8 +220,9 @@ private fun SNSCallScreen() {
     }
 }
 
+/* नया नाम: पुराने duplicate function से टकराव नहीं होगा। */
 @Composable
-private fun SNSCallBackgroundLayer() {
+private fun SNSPhoneCallBackgroundLayerV2() {
     val context = LocalContext.current
 
     val prefs = remember {
@@ -843,3 +849,9 @@ private fun formatSNSCallTime(seconds: Int): String {
 
     return "%02d:%02d".format(minutes, remainingSeconds)
 }
+
+
+
+
+
+
