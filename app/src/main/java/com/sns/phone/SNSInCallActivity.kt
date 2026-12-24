@@ -33,6 +33,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
+private object SNSCallBackgroundState {
+    val photoUri = mutableStateOf<String?>(null)
+    val videoUri = mutableStateOf<String?>(null)
+    var loaded = false
+}
+
 private val SNSBlue = Color(0xFF75B9F4)
 private val SNSPurple = Color(0xFF9B78E8)
 private val SNSGreen = Color(0xFF20B875)
@@ -40,10 +46,6 @@ private val SNSRed = Color(0xFFE53935)
 private val SNSDark = Color(0xFF101018)
 private val SNSGlass = Color(0x55FFFFFF)
 
-private object SNSCallBackgroundState {
-    val photoUri = mutableStateOf<String?>(null)
-    val videoUri = mutableStateOf<String?>(null)
-    var loaded = false
 }
 
 class SNSInCallActivity : ComponentActivity() {
@@ -113,6 +115,21 @@ fun SNSCallScreen(
 
     val context =
         androidx.compose.ui.platform.LocalContext.current
+
+    val photoUri by SNSCallBackgroundState.photoUri
+val videoUri by SNSCallBackgroundState.videoUri
+
+LaunchedEffect(Unit) {
+    if (!SNSCallBackgroundState.loaded) {
+        SNSCallBackgroundState.photoUri.value =
+            prefs.getString(SNS_PHOTO_URI, null)
+
+        SNSCallBackgroundState.videoUri.value =
+            prefs.getString(SNS_VIDEO_URI, null)
+
+        SNSCallBackgroundState.loaded = true
+    }
+}
 
     Box(
         modifier = Modifier
