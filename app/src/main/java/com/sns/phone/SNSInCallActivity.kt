@@ -210,8 +210,11 @@ private fun SNSCallScreen() {
 private fun SNSCallBackgroundLayer() {
     val context = LocalContext.current
     val prefs = remember {
-        context.getSharedPreferences(SNS_BG_PREF, ComponentActivity.MODE_PRIVATE)
-    }
+    context.getSharedPreferences(
+        SNS_BG_PREF,
+        Context.MODE_PRIVATE
+    )
+}
 
     var photoUri by remember {
         mutableStateOf(prefs.getString(SNS_PHOTO_URI, null))
