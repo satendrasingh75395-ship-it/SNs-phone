@@ -1,3 +1,5 @@
+
+
 package com.sns.phone
 
 import android.content.Context
@@ -1053,9 +1055,3 @@ private fun formatSNSCallTime(seconds: Int): String {
     val remainingSeconds = seconds % 60
     return "%02d:%02d".format(minutes, remainingSeconds)
 }
-
-
-
-
-
-
