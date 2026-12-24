@@ -40,6 +40,12 @@ private val SNSRed = Color(0xFFE53935)
 private val SNSDark = Color(0xFF101018)
 private val SNSGlass = Color(0x55FFFFFF)
 
+private object SNSCallBackgroundState {
+    val photoUri = mutableStateOf<String?>(null)
+    val videoUri = mutableStateOf<String?>(null)
+    var loaded = false
+}
+
 class SNSInCallActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
