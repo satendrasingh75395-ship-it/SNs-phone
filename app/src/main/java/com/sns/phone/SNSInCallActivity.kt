@@ -2,11 +2,19 @@
 package com.sns.phone
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.media.Ringtone
+import android.media.RingtoneManager
 import android.telecom.Call
 import android.telecom.TelecomManager
 import android.telecom.VideoProfile
@@ -14,6 +22,7 @@ import android.provider.ContactsContract
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -24,6 +33,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
@@ -34,6 +44,95 @@ private val CallBg = Color.Black
 private val CallCard = Color(0xFF292929)
 private val CallWhite = Color.White
 private val CallRed = Color(0xFF777777)
+
+private data class SNSContactInfo(
+    val name: String,
+    val photoUri: String?,
+    val contactUri: Uri?
+)
+
+@SuppressLint("Range")
+private fun findSNSContact(
+    context: Context,
+    number: String
+): SNSContactInfo {
+    if (number.isBlank()) {
+        return SNSContactInfo("", null, null)
+    }
+
+    return try {
+        val lookupUri = Uri.withAppendedPath(
+            ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
+            Uri.encode(number)
+        )
+
+        context.contentResolver.query(
+            lookupUri,
+            arrayOf(
+                ContactsContract.PhoneLookup._ID,
+                ContactsContract.PhoneLookup.DISPLAY_NAME,
+                ContactsContract.PhoneLookup.PHOTO_URI
+            ),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+
+            if (cursor.moveToFirst()) {
+                val id = cursor.getLong(
+                    cursor.getColumnIndexOrThrow(
+                        ContactsContract.PhoneLookup._ID
+                    )
+                )
+
+                val name = cursor.getString(
+                    cursor.getColumnIndexOrThrow(
+                        ContactsContract.PhoneLookup.DISPLAY_NAME
+                    )
+                ) ?: ""
+
+                val photoIndex = cursor.getColumnIndex(
+                    ContactsContract.PhoneLookup.PHOTO_URI
+                )
+
+                val photo = if (
+                    photoIndex >= 0 && !cursor.isNull(photoIndex)
+                ) {
+                    cursor.getString(photoIndex)
+                } else null
+
+                val contactUri = Uri.withAppendedPath(
+                    ContactsContract.Contacts.CONTENT_URI,
+                    id.toString()
+                )
+
+                SNSContactInfo(name, photo, contactUri)
+            } else {
+                SNSContactInfo("", null, null)
+            }
+        } ?: SNSContactInfo("", null, null)
+
+    } catch (_: Exception) {
+        SNSContactInfo("", null, null)
+    }
+}
+
+private fun loadContactBitmap(
+    context: Context,
+    photoUri: String?
+): Bitmap? {
+    if (photoUri.isNullOrBlank()) return null
+
+    return try {
+        context.contentResolver.openInputStream(
+            Uri.parse(photoUri)
+        )?.use {
+            BitmapFactory.decodeStream(it)
+        }
+    } catch (_: Exception) {
+        null
+    }
+}
 
 class SNSInCallActivity : ComponentActivity() {
 
@@ -71,15 +170,51 @@ private fun SNSCallScreen(
 
     var showKeypad by remember { mutableStateOf(false) }
     var showTagDialog by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
+    var showEdgeSettings by remember { mutableStateOf(false) }
+    var showAlertSettings by remember { mutableStateOf(false) }
     var tagText by remember { mutableStateOf("") }
+
+    var edgeSettings by remember {
+        mutableStateOf(loadEdgeSettings(context))
+    }
+
+    val prefs = remember {
+        context.getSharedPreferences(
+            "sns_phone",
+            Context.MODE_PRIVATE
+        )
+    }
+
+    var ringtoneEnabled by remember {
+        mutableStateOf(prefs.getBoolean("incoming_ringtone", true))
+    }
+
+    var vibrationEnabled by remember {
+        mutableStateOf(prefs.getBoolean("incoming_vibration", true))
+    }
 
     val number =
         call?.details?.handle?.schemeSpecificPart
             ?: SNSActiveCall.lastNumber.value
             ?: lastNumber
 
+    val contact = remember(number) {
+        findSNSContact(context, number)
+    }
+
+    val contactPhoto = remember(contact.photoUri) {
+        loadContactBitmap(context, contact.photoUri)
+    }
+
+    val displayName = contact.name.ifBlank {
+        number.ifBlank { "Unknown" }
+    }
+
     LaunchedEffect(number) {
-        if (number.isNotBlank()) lastNumber = number
+        if (number.isNotBlank()) {
+            lastNumber = number
+        }
     }
 
     LaunchedEffect(callEnded) {
@@ -89,13 +224,101 @@ private fun SNSCallScreen(
         }
     }
 
+    val ringing = callState == Call.STATE_RINGING
+
+    val dialing =
+        callState == Call.STATE_DIALING ||
+        callState == Call.STATE_CONNECTING
+
+    val holding = callState == Call.STATE_HOLDING
+    val active = callState == Call.STATE_ACTIVE
+
+    var callSeconds by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(callState) {
+        if (active || holding) {
+            while (true) {
+                delay(1000)
+                callSeconds++
+            }
+        }
+    }
+
+    // Incoming call ringtone and vibration
+    DisposableEffect(ringing, ringtoneEnabled, vibrationEnabled) {
+        var ringtone: Ringtone? = null
+        var vibrator: Vibrator? = null
+
+        if (ringing) {
+            if (ringtoneEnabled) {
+                try {
+                    val uri = RingtoneManager.getDefaultUri(
+                        RingtoneManager.TYPE_RINGTONE
+                    )
+
+                    ringtone = RingtoneManager.getRingtone(
+                        context,
+                        uri
+                    )
+
+                    ringtone?.play()
+                } catch (_: Exception) {
+                }
+            }
+
+            if (vibrationEnabled) {
+                try {
+                    vibrator = context.getSystemService(
+                        Context.VIBRATOR_SERVICE
+                    ) as Vibrator
+
+                    if (vibrator.hasVibrator()) {
+                        vibrator.vibrate(
+                            VibrationEffect.createWaveform(
+                                longArrayOf(0, 700, 500),
+                                0
+                            )
+                        )
+                    }
+                } catch (_: Exception) {
+                }
+            }
+        }
+
+        onDispose {
+            try {
+                ringtone?.stop()
+                vibrator?.cancel()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     if (callEnded) {
-        CallEndedScreen(
-            context = context,
-            number = lastNumber,
-            onTag = { showTagDialog = true },
-            onFinish = onFinish
-        )
+        Box(Modifier.fillMaxSize()) {
+            CallEndedScreen(
+                context = context,
+                number = lastNumber,
+                displayName = displayName,
+                contactUri = contact.contactUri,
+                edgeSettings = edgeSettings,
+                onTag = { showTagDialog = true },
+                onFinish = onFinish
+            )
+
+            val visible = rememberEdgeLightingVisible(
+                "call-ended",
+                edgeSettings,
+                edgeSettings.callEnd
+            )
+
+            if (visible) {
+                EdgeLightingOverlay(
+                    settings = edgeSettings,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
 
         if (showTagDialog) {
             AlertDialog(
@@ -112,288 +335,473 @@ private fun SNSCallScreen(
                 confirmButton = {
                     TextButton(
                         onClick = {
-                            context.getSharedPreferences(
-                                "sns_phone",
-                                Context.MODE_PRIVATE
-                            ).edit()
+                            prefs.edit()
                                 .putString("tag_$lastNumber", tagText)
                                 .apply()
 
                             showTagDialog = false
+
                             Toast.makeText(
                                 context,
                                 "Tag saved",
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
-                    ) { Text("Save") }
+                    ) {
+                        Text("Save")
+                    }
                 },
                 dismissButton = {
                     TextButton(
                         onClick = { showTagDialog = false }
-                    ) { Text("Cancel") }
+                    ) {
+                        Text("Cancel")
+                    }
                 }
             )
         }
+
+        if (showEdgeSettings) {
+            EdgeLightingSettingsDialog(
+                context = context,
+                current = edgeSettings,
+                onSave = {
+                    edgeSettings = it
+                    showEdgeSettings = false
+                },
+                onDismiss = { showEdgeSettings = false }
+            )
+        }
+
         return
     }
 
-    val ringing = callState == Call.STATE_RINGING
-    val dialing =
-        callState == Call.STATE_DIALING ||
-        callState == Call.STATE_CONNECTING
-    val holding = callState == Call.STATE_HOLDING
-    val active = callState == Call.STATE_ACTIVE
+    val screenKey = if (ringing) "incoming" else "outgoing"
 
-    Column(
+    val lightingEnabled = if (ringing) {
+        edgeSettings.incoming
+    } else {
+        edgeSettings.outgoing
+    }
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(CallBg)
-            .padding(horizontal = 18.dp, vertical = 22.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween
     ) {
         Column(
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 18.dp, vertical = 22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(
-                "SNS PHONE",
-                color = CallWhite,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold
-            )
 
-            Spacer(Modifier.height(38.dp))
-
-            Box(
-                modifier = Modifier
-                    .size(100.dp)
-                    .background(CallCard, CircleShape),
-                contentAlignment = Alignment.Center
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "SNS PHONE",
+                        color = CallWhite,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Box {
+                        IconButton(
+                            onClick = { showSettings = true }
+                        ) {
+                            Icon(
+                                Icons.Filled.MoreVert,
+                                contentDescription = "Settings",
+                                tint = Color.White
+                            )
+                        }
+
+                        DropdownMenu(
+                            expanded = showSettings,
+                            onDismissRequest = { showSettings = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Edge Lighting Settings") },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Filled.LightMode,
+                                        contentDescription = null
+                                    )
+                                },
+                                onClick = {
+                                    showSettings = false
+                                    showEdgeSettings = true
+                                }
+                            )
+
+                            DropdownMenuItem(
+                                text = { Text("Incoming Alert Settings") },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Filled.Notifications,
+                                        contentDescription = null
+                                    )
+                                },
+                                onClick = {
+                                    showSettings = false
+                                    showAlertSettings = true
+                                }
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(30.dp))
+
+                if (contactPhoto != null) {
+                    Image(
+                        bitmap = contactPhoto.asImageBitmap(),
+                        contentDescription = "Contact photo",
+                        modifier = Modifier
+                            .size(115.dp)
+                            .background(CallCard, CircleShape)
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(115.dp)
+                            .background(CallCard, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            displayName.firstOrNull()?.uppercase() ?: "?",
+                            color = CallWhite,
+                            fontSize = 44.sp
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(20.dp))
+
                 Text(
-                    (number.firstOrNull() ?: '?').toString(),
+                    displayName,
                     color = CallWhite,
-                    fontSize = 42.sp
+                    fontSize = 25.sp,
+                    fontWeight = FontWeight.Bold
+                )
+
+                if (contact.name.isNotBlank()) {
+                    Spacer(Modifier.height(5.dp))
+
+                    Text(
+                        number,
+                        color = Color.LightGray,
+                        fontSize = 16.sp
+                    )
+                }
+
+                Spacer(Modifier.height(12.dp))
+
+                Text(
+                    when {
+                        ringing -> "Incoming call"
+                        dialing -> "Calling..."
+                        holding -> "Call on hold"
+                        active -> formatCallTime(callSeconds)
+                        else -> "Connecting..."
+                    },
+                    color = Color.LightGray,
+                    fontSize = 17.sp
                 )
             }
 
-            Spacer(Modifier.height(20.dp))
-
-            Text(
-                number.ifBlank { "Unknown" },
-                color = CallWhite,
-                fontSize = 25.sp,
-                fontWeight = FontWeight.Bold
-            )
-
-            Spacer(Modifier.height(10.dp))
-
-            Text(
-                when {
-                    ringing -> "Incoming call"
-                    dialing -> "Calling..."
-                    holding -> "Call on hold"
-                    active -> "Connected"
-                    else -> "Connecting..."
-                },
-                color = Color.LightGray,
-                fontSize = 17.sp
-            )
-        }
-
-        if (showKeypad) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                listOf(
-                    listOf('1', '2', '3'),
-                    listOf('4', '5', '6'),
-                    listOf('7', '8', '9'),
-                    listOf('*', '0', '#')
-                ).forEach { row ->
-                    Row {
-                        row.forEach { digit ->
-                            TextButton(
-                                onClick = {
-                                    call?.let {
-                                        SNSInCallService.instance
-                                            ?.sendDtmf(it, digit)
-                                    }
-                                },
-                                modifier = Modifier.size(65.dp)
-                            ) {
-                                Text(
-                                    digit.toString(),
-                                    color = CallWhite,
-                                    fontSize = 27.sp
-                                )
+            if (showKeypad) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    listOf(
+                        listOf('1', '2', '3'),
+                        listOf('4', '5', '6'),
+                        listOf('7', '8', '9'),
+                        listOf('*', '0', '#')
+                    ).forEach { row ->
+                        Row {
+                            row.forEach { digit ->
+                                TextButton(
+                                    onClick = {
+                                        call?.let {
+                                            SNSInCallService.instance
+                                                ?.sendDtmf(it, digit)
+                                        }
+                                    },
+                                    modifier = Modifier.size(65.dp)
+                                ) {
+                                    Text(
+                                        digit.toString(),
+                                        color = CallWhite,
+                                        fontSize = 27.sp
+                                    )
+                                }
                             }
                         }
                     }
-                }
 
-                TextButton(
-                    onClick = { showKeypad = false }
-                ) {
-                    Text("Hide keypad", color = CallWhite)
+                    TextButton(
+                        onClick = { showKeypad = false }
+                    ) {
+                        Text("Hide keypad", color = CallWhite)
+                    }
                 }
-            }
-        } else {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Row(
+            } else if (!ringing) {
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    ActiveControl(
-                        "Mute",
-                        if (SNSActiveCall.muted.value)
-                            Icons.Filled.MicOff else Icons.Filled.Mic,
-                        SNSActiveCall.muted.value
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
-                        SNSInCallService.instance?.mute(
-                            !SNSActiveCall.muted.value
-                        )
-                    }
+                        ActiveControl(
+                            "Mute",
+                            if (SNSActiveCall.muted.value)
+                                Icons.Filled.MicOff
+                            else Icons.Filled.Mic,
+                            SNSActiveCall.muted.value
+                        ) {
+                            SNSInCallService.instance?.mute(
+                                !SNSActiveCall.muted.value
+                            )
+                        }
 
-                    ActiveControl(
-                        "Keypad",
-                        Icons.Filled.Dialpad,
-                        false
-                    ) {
-                        showKeypad = true
-                    }
+                        ActiveControl(
+                            "Keypad",
+                            Icons.Filled.Dialpad,
+                            false
+                        ) {
+                            showKeypad = true
+                        }
 
-                    ActiveControl(
-                        "Speaker",
-                        Icons.Filled.VolumeUp,
-                        SNSActiveCall.isSpeakerOn.value
-                    ) {
-                        SNSInCallService.instance?.speaker(
-                            !SNSActiveCall.isSpeakerOn.value
-                        )
-                    }
+                        ActiveControl(
+                            "Speaker",
+                            Icons.Filled.VolumeUp,
+                            SNSActiveCall.isSpeakerOn.value
+                        ) {
+                            SNSInCallService.instance?.speaker(
+                                !SNSActiveCall.isSpeakerOn.value
+                            )
+                        }
 
-                    ActiveControl(
-                        "Hold",
-                        Icons.Filled.Pause,
-                        holding
-                    ) {
-                        call?.let {
-                            SNSInCallService.instance?.hold(it)
+                        ActiveControl(
+                            "Hold",
+                            Icons.Filled.Pause,
+                            holding
+                        ) {
+                            call?.let {
+                                SNSInCallService.instance?.hold(it)
+                            }
                         }
                     }
-                }
 
-                Spacer(Modifier.height(28.dp))
+                    Spacer(Modifier.height(28.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    ActiveControl(
-                        "Bluetooth",
-                        Icons.Filled.Bluetooth,
-                        false
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
-                        Toast.makeText(
-                            context,
-                            "Bluetooth call audio route is not connected yet",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
-
-                    ActiveControl(
-                        "Add Call",
-                        Icons.Filled.PersonAdd,
-                        false
-                    ) {
-                        try {
-                            context.startActivity(
-                                Intent(Intent.ACTION_DIAL)
-                            )
-                        } catch (_: Exception) {
+                        ActiveControl(
+                            "Bluetooth",
+                            Icons.Filled.Bluetooth,
+                            false
+                        ) {
                             Toast.makeText(
                                 context,
-                                "Cannot open dialer",
+                                "Bluetooth audio is controlled by phone",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+
+                        ActiveControl(
+                            "Add Call",
+                            Icons.Filled.PersonAdd,
+                            false
+                        ) {
+                            try {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_DIAL)
+                                )
+                            } catch (_: Exception) {
+                                Toast.makeText(
+                                    context,
+                                    "Cannot open dialer",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        }
+
+                        ActiveControl(
+                            "Video Call",
+                            Icons.Filled.Videocam,
+                            false
+                        ) {
+                            Toast.makeText(
+                                context,
+                                "Video calling depends on phone support",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+
+                        ActiveControl(
+                            "Call Record",
+                            Icons.Filled.FiberManualRecord,
+                            false
+                        ) {
+                            Toast.makeText(
+                                context,
+                                "Recording service needs to be connected",
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
                     }
-
-                    ActiveControl(
-                        "Video Call",
-                        Icons.Filled.Videocam,
-                        false
-                    ) {
-                        Toast.makeText(
-                            context,
-                            "Video calling depends on your carrier and phone support",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
-
-                    ActiveControl(
-                        "Call Record",
-                        Icons.Filled.FiberManualRecord,
-                        false
-                    ) {
-                        Toast.makeText(
-                            context,
-                            "Call recording is not connected yet",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
                 }
             }
-        }
 
-        if (ringing) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
+            if (ringing) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    ActionCircle(
+                        "Decline",
+                        Icons.Filled.CallEnd,
+                        CallRed
+                    ) {
+                        call?.let {
+                            SNSInCallService.instance?.reject(it)
+                        }
+                    }
+
+                    ActionCircle(
+                        "Answer",
+                        Icons.Filled.Call,
+                        CallWhite
+                    ) {
+                        call?.let {
+                            SNSInCallService.instance?.answer(it)
+                        }
+                    }
+                }
+            } else {
                 ActionCircle(
-                    "Decline",
+                    "End Call",
                     Icons.Filled.CallEnd,
                     CallRed
                 ) {
                     call?.let {
-                        SNSInCallService.instance?.reject(it)
+                        SNSInCallService.instance?.endCall(it)
                     }
-                }
-
-                ActionCircle(
-                    "Answer",
-                    Icons.Filled.Call,
-                    CallWhite
-                ) {
-                    call?.let {
-                        SNSInCallService.instance?.answer(it)
-                    }
-                }
-            }
-        } else {
-            ActionCircle(
-                "End Call",
-                Icons.Filled.CallEnd,
-                CallRed
-            ) {
-                call?.let {
-                    SNSInCallService.instance?.endCall(it)
                 }
             }
         }
+
+        val showLighting = rememberEdgeLightingVisible(
+            screenKey,
+            edgeSettings,
+            lightingEnabled
+        )
+
+        if (showLighting) {
+            EdgeLightingOverlay(
+                settings = edgeSettings,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
     }
+
+    if (showEdgeSettings) {
+        EdgeLightingSettingsDialog(
+            context = context,
+            current = edgeSettings,
+            onSave = {
+                edgeSettings = it
+                showEdgeSettings = false
+            },
+            onDismiss = { showEdgeSettings = false }
+        )
+    }
+
+    if (showAlertSettings) {
+        AlertDialog(
+            onDismissRequest = { showAlertSettings = false },
+            title = { Text("Incoming Call Alerts") },
+            text = {
+                Column {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Ringtone")
+                        Switch(
+                            checked = ringtoneEnabled,
+                            onCheckedChange = {
+                                ringtoneEnabled = it
+                                prefs.edit()
+                                    .putBoolean("incoming_ringtone", it)
+                                    .apply()
+                            }
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Vibration")
+                        Switch(
+                            checked = vibrationEnabled,
+                            onCheckedChange = {
+                                vibrationEnabled = it
+                                prefs.edit()
+                                    .putBoolean("incoming_vibration", it)
+                                    .apply()
+                            }
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { showAlertSettings = false }
+                ) {
+                    Text("Done")
+                }
+            }
+        )
+    }
+}
+
+private fun formatCallTime(seconds: Int): String {
+    val minutes = seconds / 60
+    val remainingSeconds = seconds % 60
+
+    return String.format(
+        java.util.Locale.getDefault(),
+        "%02d:%02d",
+        minutes,
+        remainingSeconds
+    )
 }
 
 @Composable
 private fun CallEndedScreen(
     context: Context,
     number: String,
+    displayName: String,
+    contactUri: Uri?,
+    edgeSettings: EdgeSettings,
     onTag: () -> Unit,
     onFinish: () -> Unit
 ) {
@@ -415,11 +823,21 @@ private fun CallEndedScreen(
         Spacer(Modifier.height(60.dp))
 
         Text(
-            number.ifBlank { "Unknown" },
+            displayName.ifBlank {
+                number.ifBlank { "Unknown" }
+            },
             color = Color.Black,
             fontSize = 27.sp,
             fontWeight = FontWeight.Bold
         )
+
+        if (displayName.isNotBlank()) {
+            Text(
+                number,
+                color = Color.DarkGray,
+                fontSize = 16.sp
+            )
+        }
 
         Spacer(Modifier.weight(1f))
 
@@ -441,25 +859,42 @@ private fun CallEndedScreen(
                 }
             }
 
-            EndAction("Add to Contacts") {
-                try {
-                    val intent = Intent(
-                        Intent.ACTION_INSERT,
-                        ContactsContract.Contacts.CONTENT_URI
-                    ).apply {
-                        type = ContactsContract.Contacts.CONTENT_TYPE
-                        putExtra(
-                            ContactsContract.Intents.Insert.PHONE,
-                            number
+            if (contactUri != null) {
+                EndAction("Edit Contact") {
+                    try {
+                        context.startActivity(
+                            Intent(Intent.ACTION_EDIT, contactUri)
                         )
+                    } catch (_: Exception) {
+                        Toast.makeText(
+                            context,
+                            "Cannot edit contact",
+                            Toast.LENGTH_SHORT
+                        ).show()
                     }
-                    context.startActivity(intent)
-                } catch (_: Exception) {
-                    Toast.makeText(
-                        context,
-                        "Cannot open contacts",
-                        Toast.LENGTH_SHORT
-                    ).show()
+                }
+            } else {
+                EndAction("Add Contact") {
+                    try {
+                        val intent = Intent(
+                            Intent.ACTION_INSERT,
+                            ContactsContract.Contacts.CONTENT_URI
+                        ).apply {
+                            type = ContactsContract.Contacts.CONTENT_TYPE
+                            putExtra(
+                                ContactsContract.Intents.Insert.PHONE,
+                                number
+                            )
+                        }
+
+                        context.startActivity(intent)
+                    } catch (_: Exception) {
+                        Toast.makeText(
+                            context,
+                            "Cannot open contacts",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
                 }
             }
 
@@ -640,5 +1075,6 @@ private fun ActionCircle(
         Text(label, color = Color.White)
     }
 }
+
 
 
