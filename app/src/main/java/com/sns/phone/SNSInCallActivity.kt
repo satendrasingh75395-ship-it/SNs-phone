@@ -2,6 +2,7 @@
 
 package com.sns.phone
 
+import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -290,7 +291,7 @@ private fun SNSCallBackgroundSettingsButton(
     val context = LocalContext.current
 
     val prefs = remember {
-        context.getSharedPreferences(SNS_BG_PREF, ComponentActivity.MODE_PRIVATE)
+        context.getSharedPreferences(SNS_BG_PREF,  Context.MODE_PRIVATE)
     }
 
     var photoUri by remember {
