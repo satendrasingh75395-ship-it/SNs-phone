@@ -209,6 +209,7 @@ fun SNSCallScreen(
                 }
             }
         }
+        SNSCallBackgroundSettingsButton()
     }
 }
 
