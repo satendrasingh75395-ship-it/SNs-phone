@@ -1,5 +1,4 @@
 
-
 package com.sns.phone
 
 import android.content.Context
@@ -10,7 +9,6 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.ContactsContract
 import android.telecom.Call
-import android.telecom.VideoProfile
 import android.widget.VideoView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -51,6 +49,12 @@ private val SNSRed = Color(0xFFE53945)
 private val SNSDark = Color(0xFF101820)
 private val SNSGlass = Color(0x88313B50)
 
+private object SNSCallBackgroundState {
+    val photoUri = mutableStateOf<String?>(null)
+    val videoUri = mutableStateOf<String?>(null)
+    var loaded = false
+}
+
 class SNSInCallActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -80,7 +84,8 @@ private fun SNSCallScreen() {
     val call by SNSActiveCall.currentCall
     val callEnded by SNSActiveCall.callEnded
 
-    val number = call?.details?.handle?.schemeSpecificPart ?: "Unknown number"
+    val number = call?.details?.handle?.schemeSpecificPart
+        ?: SNSActiveCall.lastNumber.value.ifBlank { "Unknown number" }
 
     var seconds by remember { mutableIntStateOf(0) }
     var showDialpad by remember { mutableStateOf(false) }
@@ -90,8 +95,10 @@ private fun SNSCallScreen() {
 
     LaunchedEffect(call) {
         seconds = 0
+
         while (true) {
             delay(1000)
+
             if (call?.state == Call.STATE_ACTIVE) {
                 seconds++
             }
@@ -99,8 +106,11 @@ private fun SNSCallScreen() {
     }
 
     val isIncoming = call?.state == Call.STATE_RINGING
-    val isEnded = callEnded || call?.state == Call.STATE_DISCONNECTED ||
-            call?.state == Call.STATE_DISCONNECTING || call == null
+
+    val isEnded = callEnded ||
+        call?.state == Call.STATE_DISCONNECTED ||
+        call?.state == Call.STATE_DISCONNECTING ||
+        call == null
 
     Box(
         modifier = Modifier
@@ -209,19 +219,26 @@ private fun SNSCallScreen() {
 @Composable
 private fun SNSCallBackgroundLayer() {
     val context = LocalContext.current
-    val prefs = remember {
-    context.getSharedPreferences(
-        SNS_BG_PREF,
-        Context.MODE_PRIVATE
-    )
-}
 
-    var photoUri by remember {
-        mutableStateOf(prefs.getString(SNS_PHOTO_URI, null))
+    val prefs = remember {
+        context.getSharedPreferences(
+            SNS_BG_PREF,
+            Context.MODE_PRIVATE
+        )
     }
-    var videoUri by remember {
-        mutableStateOf(prefs.getString(SNS_VIDEO_URI, null))
+
+    if (!SNSCallBackgroundState.loaded) {
+        SNSCallBackgroundState.photoUri.value =
+            prefs.getString(SNS_PHOTO_URI, null)
+
+        SNSCallBackgroundState.videoUri.value =
+            prefs.getString(SNS_VIDEO_URI, null)
+
+        SNSCallBackgroundState.loaded = true
     }
+
+    val photoUri by SNSCallBackgroundState.photoUri
+    val videoUri by SNSCallBackgroundState.videoUri
 
     Box(
         modifier = Modifier
@@ -237,28 +254,20 @@ private fun SNSCallBackgroundLayer() {
             )
     ) {
         if (!videoUri.isNullOrEmpty()) {
-            AndroidView(
-                modifier = Modifier.fillMaxSize(),
-                factory = { ctx ->
-                    VideoView(ctx).apply {
-                        setVideoURI(Uri.parse(videoUri))
-                        setOnPreparedListener { player ->
-                            player.isLooping = true
-                            start()
+            key(videoUri) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ctx ->
+                        VideoView(ctx).apply {
+                            setVideoURI(Uri.parse(videoUri))
+                            setOnPreparedListener { player ->
+                                player.isLooping = true
+                                start()
+                            }
                         }
                     }
-                },
-                update = { view ->
-                    if (view.tag != videoUri) {
-                        view.tag = videoUri
-                        view.setVideoURI(Uri.parse(videoUri))
-                        view.setOnPreparedListener { player ->
-                            player.isLooping = true
-                            view.start()
-                        }
-                    }
-                }
-            )
+                )
+            }
         } else if (!photoUri.isNullOrEmpty()) {
             val bitmap = remember(photoUri) {
                 runCatching {
@@ -294,15 +303,12 @@ private fun SNSCallBackgroundSettingsButton(
     val context = LocalContext.current
 
     val prefs = remember {
-        context.getSharedPreferences(SNS_BG_PREF,  Context.MODE_PRIVATE)
+        context.getSharedPreferences(
+            SNS_BG_PREF,
+            Context.MODE_PRIVATE
+        )
     }
 
-    var photoUri by remember {
-        mutableStateOf(prefs.getString(SNS_PHOTO_URI, null))
-    }
-    var videoUri by remember {
-        mutableStateOf(prefs.getString(SNS_VIDEO_URI, null))
-    }
     var showMenu by remember { mutableStateOf(false) }
 
     val photoPicker = rememberLauncherForActivityResult(
@@ -316,11 +322,11 @@ private fun SNSCallBackgroundSettingsButton(
                 )
             }
 
-            photoUri = uri.toString()
-            videoUri = null
+            SNSCallBackgroundState.photoUri.value = uri.toString()
+            SNSCallBackgroundState.videoUri.value = null
 
             prefs.edit()
-                .putString(SNS_PHOTO_URI, photoUri)
+                .putString(SNS_PHOTO_URI, uri.toString())
                 .remove(SNS_VIDEO_URI)
                 .apply()
         }
@@ -337,11 +343,11 @@ private fun SNSCallBackgroundSettingsButton(
                 )
             }
 
-            videoUri = uri.toString()
-            photoUri = null
+            SNSCallBackgroundState.videoUri.value = uri.toString()
+            SNSCallBackgroundState.photoUri.value = null
 
             prefs.edit()
-                .putString(SNS_VIDEO_URI, videoUri)
+                .putString(SNS_VIDEO_URI, uri.toString())
                 .remove(SNS_PHOTO_URI)
                 .apply()
         }
@@ -356,7 +362,7 @@ private fun SNSCallBackgroundSettingsButton(
                 .background(Color(0xAA26364A))
         ) {
             Icon(
-                Icons.Default.Wallpaper,
+                Icons.Default.Settings,
                 contentDescription = "Call background settings",
                 tint = Color.White
             )
@@ -395,8 +401,9 @@ private fun SNSCallBackgroundSettingsButton(
                 },
                 onClick = {
                     showMenu = false
-                    photoUri = null
-                    videoUri = null
+
+                    SNSCallBackgroundState.photoUri.value = null
+                    SNSCallBackgroundState.videoUri.value = null
 
                     prefs.edit()
                         .remove(SNS_PHOTO_URI)
@@ -559,7 +566,8 @@ private fun SNSActiveCallScreen(
         Spacer(Modifier.height(8.dp))
 
         Text(
-            if (held) "On hold" else "Connected • ${formatSNSCallTime(seconds)}",
+            if (held) "On hold"
+            else "Connected • ${formatSNSCallTime(seconds)}",
             color = Color.White.copy(alpha = 0.9f),
             fontSize = 16.sp
         )
@@ -582,16 +590,19 @@ private fun SNSActiveCallScreen(
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
                     SNSControlButton(
-                        icon = if (muted) Icons.Default.MicOff else Icons.Default.Mic,
+                        icon = if (muted) Icons.Default.MicOff
+                        else Icons.Default.Mic,
                         label = if (muted) "Unmute" else "Mute",
                         selected = muted,
                         onClick = onMute
                     )
+
                     SNSControlButton(
                         icon = Icons.Default.Dialpad,
                         label = "Keypad",
                         onClick = onKeypad
                     )
+
                     SNSControlButton(
                         icon = Icons.Default.VolumeUp,
                         label = "Speaker",
@@ -610,11 +621,13 @@ private fun SNSActiveCallScreen(
                         selected = held,
                         onClick = onHold
                     )
+
                     SNSControlButton(
                         icon = Icons.Default.PersonAdd,
                         label = "Add call",
                         onClick = {}
                     )
+
                     SNSControlButton(
                         icon = Icons.Default.Bluetooth,
                         label = "Bluetooth",
@@ -743,11 +756,13 @@ private fun SNSCallEndedScreen(
                 label = "Call",
                 onClick = onCallAgain
             )
+
             SNSControlButton(
                 icon = Icons.Default.Message,
                 label = "Message",
                 onClick = onMessage
             )
+
             SNSControlButton(
                 icon = Icons.Default.PersonAdd,
                 label = "Add contact",
@@ -775,7 +790,8 @@ private fun SNSControlButton(
                 .size(54.dp)
                 .clip(CircleShape)
                 .background(
-                    if (selected) SNSBlue else Color(0x663D5B7A)
+                    if (selected) SNSBlue
+                    else Color(0x663D5B7A)
                 ),
             contentAlignment = Alignment.Center
         ) {
@@ -828,5 +844,8 @@ private fun formatSNSCallTime(seconds: Int): String {
 
     return "%02d:%02d".format(minutes, remainingSeconds)
 }
+
+
+
 
 
