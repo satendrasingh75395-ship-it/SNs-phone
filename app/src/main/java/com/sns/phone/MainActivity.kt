@@ -946,7 +946,8 @@ private fun SNSHome(
                         }
 
                         // Layer 2 (IN FRONT, anchored at bottom): Fixed Keypad that hides smoothly on scroll
-                        AnimatedVisibility(
+                        androidx.compose.animation.AnimatedVisibility(
+                            
                             visible = keypadVisible,
                             enter = slideInVertically { it } + fadeIn(),
                             exit = slideOutVertically { it } + fadeOut(),
