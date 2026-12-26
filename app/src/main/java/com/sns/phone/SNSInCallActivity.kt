@@ -260,7 +260,11 @@ private fun SNSCallScreen(
                 },
                 onBlock = {
                     runCatching {
-                        context.startActivity(Intent(Settings.ACTION_MANAGE_BLOCKED_NUMBERS))
+                        val telecomManager = context.getSystemService(Context.TELECOM_SERVICE) as? android.telecom.TelecomManager
+if (telecomManager != null) {
+    context.startActivity(telecomManager.createManageBlockedNumbersIntent())
+}
+
                     }.onFailure {
                         Toast.makeText(context, "Blocked Numbers सेटिंग इस फोन में उपलब्ध नहीं है।", Toast.LENGTH_SHORT).show()
                     }
