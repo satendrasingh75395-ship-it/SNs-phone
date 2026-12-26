@@ -1,3 +1,4 @@
+Kotlin
 
 package com.sns.phone
 
@@ -80,6 +81,7 @@ data class SNSContact(
     val name: String,
     val number: String
 )
+
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -416,44 +418,42 @@ private fun SNSHome(
         refreshFiles()
     }
 
-    
-fun launchCall(
-    number: String,
-    account: PhoneAccountHandle? = null
-) {
-    if (number.isBlank()) return
+    fun launchCall(
+        number: String,
+        account: PhoneAccountHandle? = null
+    ) {
+        if (number.isBlank()) return
 
-    if (!granted(Manifest.permission.CALL_PHONE)) {
-        runCatching {
-            context.startActivity(
-                Intent(
-                    Intent.ACTION_DIAL,
-                    Uri.parse("tel:${Uri.encode(number)}")
+        if (!granted(Manifest.permission.CALL_PHONE)) {
+            runCatching {
+                context.startActivity(
+                    Intent(
+                        Intent.ACTION_DIAL,
+                        Uri.parse("tel:${Uri.encode(number)}")
+                    )
                 )
-            )
-        }
-        return
-    }
-
-    runCatching {
-        val extras = Bundle()
-
-        if (account != null) {
-            extras.putParcelable(
-                TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE,
-                account
-            )
+            }
+            return
         }
 
-        telecom.placeCall(
-            Uri.fromParts("tel", number, null),
-            extras
-        )
-    }.onFailure {
-        note = "Call शुरू नहीं हुई: ${it.message}"
-    }
-}
+        runCatching {
+            val extras = Bundle()
 
+            if (account != null) {
+                extras.putParcelable(
+                    TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE,
+                    account
+                )
+            }
+
+            telecom.placeCall(
+                Uri.fromParts("tel", number, null),
+                extras
+            )
+        }.onFailure {
+            note = "Call शुरू नहीं हुई: ${it.message}"
+        }
+    }
 
     fun makeCall(number: String) {
         if (number.isBlank()) return
@@ -858,108 +858,108 @@ fun launchCall(
                         textStyle = MaterialTheme.typography.headlineMedium
                     )
 
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        
-// Smart Number Search
-val typedDigits = dial.text.filter { it.isDigit() }
+                    // Smart Number Search
+                    val typedDigits = dial.text.filter { it.isDigit() }
 
-val matchingContacts = remember(dial.text, contacts) {
-    if (dial.text.isBlank()) {
-        emptyList()
-    } else {
-        contacts.filter { contact ->
-            val contactDigits =
-                contact.number.filter { it.isDigit() }
+                    val matchingContacts = remember(dial.text, contacts) {
+                        if (dial.text.isBlank()) {
+                            emptyList()
+                        } else {
+                            contacts.filter { contact ->
+                                val contactDigits =
+                                    contact.number.filter { it.isDigit() }
 
-            val numberMatches =
-                typedDigits.length >= 2 &&
-                contactDigits.contains(typedDigits)
+                                val numberMatches =
+                                    typedDigits.length >= 2 &&
+                                    contactDigits.contains(typedDigits)
 
-            val nameMatches =
-                contact.name.contains(
-                    dial.text.trim(),
-                    ignoreCase = true
-                )
+                                val nameMatches =
+                                    contact.name.contains(
+                                        dial.text.trim(),
+                                        ignoreCase = true
+                                    )
 
-            numberMatches || nameMatches
-        }.distinctBy { it.id to it.number }.take(6)
-    }
-}
-
-if (matchingContacts.isNotEmpty()) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 6.dp),
-        shape = RoundedCornerShape(14.dp)
-    ) {
-        Column {
-            matchingContacts.forEach { contact ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            dial = TextFieldValue(
-                                contact.number,
-                                TextRange(contact.number.length)
-                            )
+                                numberMatches || nameMatches
+                            }.distinctBy { it.id to it.number }.take(6)
                         }
-                        .padding(
-                            horizontal = 14.dp,
-                            vertical = 10.dp
-                        ),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            contact.name,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            contact.number,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
 
-                    Text(
-                        "Use",
-                        color = CallGreen,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
-        }
-    }
-}
+                    // Box की वजह से सुझाव कीपैड की जगह नहीं लेंगे
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.BottomCenter
+                    ) {
 
-                            
+                        // स्थिर कीपैड
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
 
-                    
+                            listOf(
+                                "123",
+                                "456",
+                                "789"
+                            ).forEach { row ->
 
-                        listOf(
-                            "123",
-                            "456",
-                            "789"
-                        ).forEach { row ->
+                                Row(
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    row.forEach { character ->
+
+                                        Surface(
+                                            modifier = Modifier
+                                                .padding(7.dp)
+                                                .size(76.dp)
+                                                .clickable {
+                                                    dial = insertAtCursor(
+                                                        dial,
+                                                        character.toString()
+                                                    )
+                                                },
+                                            shape = CircleShape,
+                                            color = MaterialTheme.colorScheme.surface,
+                                            tonalElevation = 2.dp
+                                        ) {
+                                            Box(
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    character.toString(),
+                                                    style = MaterialTheme.typography.headlineMedium
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
 
                             Row(
                                 horizontalArrangement = Arrangement.Center
                             ) {
-                                row.forEach { character ->
+                                listOf('*', '0', '#').forEach { character ->
 
                                     Surface(
                                         modifier = Modifier
                                             .padding(7.dp)
                                             .size(76.dp)
-                                            .clickable {
-                                                dial = insertAtCursor(
-                                                    dial,
-                                                    character.toString()
-                                                )
-                                            },
+                                            .combinedClickable(
+                                                onClick = {
+                                                    dial = insertAtCursor(
+                                                        dial,
+                                                        character.toString()
+                                                    )
+                                                },
+                                                onLongClick = {
+                                                    if (character == '0') {
+                                                        dial = insertAtCursor(
+                                                            dial,
+                                                            "+"
+                                                        )
+                                                    }
+                                                }
+                                            ),
                                         shape = CircleShape,
                                         color = MaterialTheme.colorScheme.surface,
                                         tonalElevation = 2.dp
@@ -977,42 +977,68 @@ if (matchingContacts.isNotEmpty()) {
                             }
                         }
 
-                        Row(
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            listOf('*', '0', '#').forEach { character ->
+                        // सुझाव की लिस्ट कीपैड के ऊपर Overlay में रहेगी
+                        if (matchingContacts.isNotEmpty()) {
+                            Card(
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                elevation = CardDefaults.cardElevation(
+                                    defaultElevation = 8.dp
+                                )
+                            ) {
+                                LazyColumn(
+                                    modifier = Modifier.heightIn(
+                                        max = 190.dp
+                                    )
+                                ) {
+                                    items(
+                                        matchingContacts,
+                                        key = {
+                                            "${it.id}_${it.number}"
+                                        }
+                                    ) { contact ->
 
-                                Surface(
-                                    modifier = Modifier
-                                        .padding(7.dp)
-                                        .size(76.dp)
-                                        .combinedClickable(
-                                            onClick = {
-                                                dial = insertAtCursor(
-                                                    dial,
-                                                    character.toString()
-                                                )
-                                            },
-                                            onLongClick = {
-                                                if (character == '0') {
-                                                    dial = insertAtCursor(
-                                                        dial,
-                                                        "+"
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable {
+                                                    dial = TextFieldValue(
+                                                        contact.number,
+                                                        TextRange(contact.number.length)
                                                     )
                                                 }
+                                                .padding(
+                                                    horizontal = 14.dp,
+                                                    vertical = 10.dp
+                                                ),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(
+                                                Modifier.weight(1f)
+                                            ) {
+                                                Text(
+                                                    contact.name,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+
+                                                Text(
+                                                    contact.number,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
                                             }
-                                        ),
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.surface,
-                                    tonalElevation = 2.dp
-                                ) {
-                                    Box(
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            character.toString(),
-                                            style = MaterialTheme.typography.headlineMedium
-                                        )
+
+                                            Text(
+                                                "Use",
+                                                color = CallGreen,
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                        }
+
+                                        HorizontalDivider()
                                     }
                                 }
                             }
@@ -1927,7 +1953,7 @@ if (matchingContacts.isNotEmpty()) {
         )
     }
 
-    // FIXED: Add Tag dialog का TextField अब tagText इस्तेमाल करता है।
+    // Add Tag dialog
     if (showTagDialog) {
         AlertDialog(
             onDismissRequest = {
@@ -2356,7 +2382,3 @@ private fun callType(type: Int): String {
         else -> "Call"
     }
 }
-
-
-
-
