@@ -1,3 +1,4 @@
+
 package com.sns.phone
 
 import android.Manifest
@@ -208,6 +209,22 @@ private fun SNSHome(
     var simPreference by remember {
         mutableStateOf(
             prefs.getString("sim_preference", "SIM1") ?: "SIM1"
+        )
+    }
+
+    // Incoming Call Design: SNSInCallActivity के साथ वही preference key
+    val incomingDesignPrefs = remember {
+        context.getSharedPreferences(
+            "sns_call_background",
+            Context.MODE_PRIVATE
+        )
+    }
+
+    var incomingAnswerStyle by remember {
+        mutableIntStateOf(
+            incomingDesignPrefs
+                .getInt("incoming_answer_style", 1)
+                .coerceIn(1, 4)
         )
     }
 
@@ -947,7 +964,6 @@ private fun SNSHome(
 
                         // Layer 2 (IN FRONT, anchored at bottom): Fixed Keypad that hides smoothly on scroll
                         androidx.compose.animation.AnimatedVisibility(
-                            
                             visible = keypadVisible,
                             enter = slideInVertically { it } + fadeIn(),
                             exit = slideOutVertically { it } + fadeOut(),
@@ -1160,6 +1176,80 @@ private fun SNSHome(
                                     selected = theme == item,
                                     onClick = { onTheme(item) },
                                     label = { Text(item) }
+                                )
+                            }
+                        }
+
+                        HorizontalDivider()
+
+                        Text(
+                            "Incoming Call Design",
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.padding(top = 14.dp)
+                        )
+
+                        Text(
+                            "कॉल आने पर नीचे चुना हुआ डिज़ाइन ही दिखाई देगा।",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                FilterChip(
+                                    selected = incomingAnswerStyle == 1,
+                                    onClick = {
+                                        incomingAnswerStyle = 1
+                                        incomingDesignPrefs.edit()
+                                            .putInt("incoming_answer_style", 1)
+                                            .apply()
+                                    },
+                                    label = { Text("1. Side Swipe") }
+                                )
+
+                                FilterChip(
+                                    selected = incomingAnswerStyle == 2,
+                                    onClick = {
+                                        incomingAnswerStyle = 2
+                                        incomingDesignPrefs.edit()
+                                            .putInt("incoming_answer_style", 2)
+                                            .apply()
+                                    },
+                                    label = { Text("2. Vertical Swipe") }
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                FilterChip(
+                                    selected = incomingAnswerStyle == 3,
+                                    onClick = {
+                                        incomingAnswerStyle = 3
+                                        incomingDesignPrefs.edit()
+                                            .putInt("incoming_answer_style", 3)
+                                            .apply()
+                                    },
+                                    label = { Text("3. Center Swipe") }
+                                )
+
+                                FilterChip(
+                                    selected = incomingAnswerStyle == 4,
+                                    onClick = {
+                                        incomingAnswerStyle = 4
+                                        incomingDesignPrefs.edit()
+                                            .putInt("incoming_answer_style", 4)
+                                            .apply()
+                                    },
+                                    label = { Text("4. Answer / Reject") }
                                 )
                             }
                         }
@@ -2027,11 +2117,3 @@ private fun callType(type: Int): String {
         else -> "Call"
     }
 }
-
-
-
-
-
-
-
-
