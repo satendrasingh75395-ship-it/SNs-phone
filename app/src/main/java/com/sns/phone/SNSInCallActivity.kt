@@ -153,6 +153,9 @@ class SNSInCallActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // हर नई Incoming Call पर चुना हुआ डिज़ाइन दोबारा लोड करें।
+        SNSCallUiStyleState.loaded.value = false
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
