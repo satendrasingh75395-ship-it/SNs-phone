@@ -5,8 +5,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
-import android.media.AudioAttributes
-import android.media.RingtoneManager
 import android.os.Build
 import android.os.IBinder
 import android.telecom.Call
@@ -43,8 +41,8 @@ class SNSInCallService : InCallService() {
         var instance: SNSInCallService? = null
 
         private const val TAG = "SNSInCallService"
-        private const val INCOMING_CHANNEL = "sns_incoming_alert_v3"
-        private const val OUTGOING_CHANNEL = "sns_outgoing_call_v3"
+        private const val INCOMING_CHANNEL = "sns_incoming_alert_v4"
+        private const val OUTGOING_CHANNEL = "sns_outgoing_call_v4"
         private const val NOTIFICATION_ID = 7001
     }
 
@@ -95,7 +93,7 @@ class SNSInCallService : InCallService() {
                     SNSActiveCall.lastNumber.value = number
                 }
 
-                if (state == Call.STATE_DISCONNECTED) {
+                if (state == Call.STATE_DISCONNECTED || state == Call.STATE_DISCONNECTING) {
                     SNSActiveCall.callEnded.value = true
                 }
 
@@ -105,7 +103,12 @@ class SNSInCallService : InCallService() {
                     ongoing = state != Call.STATE_DISCONNECTED
                 )
 
-                if (state == Call.STATE_RINGING || state == Call.STATE_DIALING || state == Call.STATE_ACTIVE) {
+                if (
+                    state == Call.STATE_RINGING ||
+                    state == Call.STATE_DIALING ||
+                    state == Call.STATE_CONNECTING ||
+                    state == Call.STATE_ACTIVE
+                ) {
                     openCallScreen()
                 }
 
@@ -157,23 +160,16 @@ class SNSInCallService : InCallService() {
 
     private fun createCallNotificationChannels() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val ringtoneUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-
-            val audioAttributes = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build()
-
+            // IN_CALL_SERVICE_RINGING = false है, इसलिए सिस्टम खुद डिफ़ॉल्ट रिंगटोन बजाएगा।
             val incomingChannel = NotificationChannel(
                 INCOMING_CHANNEL,
                 "SNS Incoming Calls",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Incoming call ringtone and vibration"
+                description = "Incoming call alert"
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-                setSound(ringtoneUri, audioAttributes)
-                enableVibration(true)
-                vibrationPattern = longArrayOf(0, 700, 500, 700, 500)
+                setSound(null, null)
+                enableVibration(false)
                 setBypassDnd(false)
             }
 
@@ -316,17 +312,13 @@ class SNSInCallService : InCallService() {
     }
 
     fun answer(call: Call) {
-        if (call.state == Call.STATE_RINGING) {
-            runCatching { call.answer(VideoProfile.STATE_AUDIO_ONLY) }
-                .onFailure { Log.e(TAG, "Answer Error", it) }
-        }
+        runCatching { call.answer(VideoProfile.STATE_AUDIO_ONLY) }
+            .onFailure { Log.e(TAG, "Answer Error", it) }
     }
 
     fun reject(call: Call) {
-        if (call.state == Call.STATE_RINGING) {
-            runCatching { call.reject(false, null) }
-                .onFailure { Log.e(TAG, "Reject Error", it) }
-        }
+        runCatching { call.reject(false, null) }
+            .onFailure { Log.e(TAG, "Reject Error", it) }
     }
 
     fun hold(call: Call) {
