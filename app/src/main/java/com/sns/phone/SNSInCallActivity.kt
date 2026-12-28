@@ -241,8 +241,10 @@ private fun SNSCallScreen(
 
     var showCallCustomize by remember { mutableStateOf(false) }
 
-    val call by SNSActiveCall.currentCall
+        val call by SNSActiveCall.currentCall
     val callEnded by SNSActiveCall.callEnded
+    val callState by SNSActiveCall.callState
+
 
     val number = call?.details?.handle?.schemeSpecificPart
         ?: SNSActiveCall.lastNumber.value.ifBlank {
@@ -264,15 +266,15 @@ private fun SNSCallScreen(
     var notes by remember { mutableStateOf("") }
     var recordingNotice by remember { mutableStateOf(false) }
 
-    val isIncoming = call?.state == Call.STATE_RINGING
+        val isIncoming = callState == Call.STATE_RINGING
 
     val isEnded =
         callEnded ||
-        call?.state == Call.STATE_DISCONNECTED ||
-        call?.state == Call.STATE_DISCONNECTING ||
+        callState == Call.STATE_DISCONNECTED ||
+        callState == Call.STATE_DISCONNECTING ||
         call == null
-
-    LaunchedEffect(isIncoming, isEnded, speakerOn, showDialpad) {
+    
+       LaunchedEffect(isIncoming, isEnded, speakerOn, showDialpad) {
         val enableSensor =
             !isIncoming && !isEnded && !speakerOn && !showDialpad
 
