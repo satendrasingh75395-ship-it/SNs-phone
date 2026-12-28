@@ -274,22 +274,21 @@ private fun SNSCallScreen(
         callState == Call.STATE_DISCONNECTING ||
         call == null
     
-       LaunchedEffect(isIncoming, isEnded, speakerOn, showDialpad) {
+           LaunchedEffect(isIncoming, isEnded, speakerOn, showDialpad) {
         val enableSensor =
             !isIncoming && !isEnded && !speakerOn && !showDialpad
 
         onUpdateProximity(enableSensor)
     }
 
-    LaunchedEffect(call) {
-        seconds = 0
-
-        while (true) {
-            delay(1000)
-
-            if (call?.state == Call.STATE_ACTIVE) {
+    LaunchedEffect(call, callState) {
+        if (callState == Call.STATE_ACTIVE) {
+            while (SNSActiveCall.callState.intValue == Call.STATE_ACTIVE) {
+                delay(1000)
                 seconds++
             }
+        } else if (callState == Call.STATE_RINGING || callState == Call.STATE_DIALING) {
+            seconds = 0
         }
     }
 
@@ -299,6 +298,7 @@ private fun SNSCallScreen(
             onFinish()
         }
     }
+
 
     Box(
         modifier = Modifier
