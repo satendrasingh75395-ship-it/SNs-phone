@@ -198,7 +198,7 @@ fun SNSInCallScreen(onClose: () -> Unit) {
                                 onClick = { SNSActiveCall.toggleHold() }
                             )
                             SamsungCallControlButton(
-                                icon = Icons.Default.AddCall,
+                                icon = Icons.Default.Add,
                                 label = stringResource(R.string.add_call),
                                 active = false,
                                 onClick = {}
