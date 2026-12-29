@@ -1,0 +1,31 @@
+<resources>
+    <string name="app_name">SNS Phone</string>
+    <string name="tab_keypad">कीपैड</string>
+    <string name="tab_recents">रीसेंट्स</string>
+    <string name="tab_contacts">कॉन्टैक्ट्स</string>
+    <string name="search_hint">नंबर या नाम खोजें</string>
+    <string name="incoming_call">इनकमिंग कॉल</string>
+    <string name="calling">कॉल लग रही है…</string>
+    <string name="call_ended">कॉल समाप्त</string>
+    <string name="connecting">कनेक्ट हो रहा है…</string>
+    <string name="swipe_reject">काटें</string>
+    <string name="swipe_answer">उठाएं</string>
+    <string name="mute">म्यूट</string>
+    <string name="keypad">कीपैड</string>
+    <string name="speaker">स्पीकर</string>
+    <string name="hold">होल्ड</string>
+    <string name="add_call">कॉल जोड़ें</string>
+    <string name="bluetooth">ब्लूटूथ</string>
+    <string name="save_contact">सेव करें</string>
+    <string name="block">ब्लॉक</string>
+    <string name="message">मैसेज</string>
+    <string name="delete">डिलीट</string>
+    <string name="copied">नंबर कॉपी हो गया</string>
+    <string name="no_recents">कोई हालिया कॉल नहीं</string>
+    <string name="no_contacts">कोई कॉन्टैक्ट नहीं मिला</string>
+    <string name="unknown">अज्ञात नंबर</string>
+    <string name="close">बंद करें</string>
+    <string name="deleted">कॉल हिस्ट्री से हटाया गया</string>
+    <string name="call_action">कॉल</string>
+    <string name="sim_select">SIM चुनें</string>
+</resources>
