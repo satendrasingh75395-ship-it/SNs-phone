@@ -1,0 +1,31 @@
+<resources>
+    <string name="app_name">SNS Phone</string>
+    <string name="tab_keypad">Keypad</string>
+    <string name="tab_recents">Recents</string>
+    <string name="tab_contacts">Contacts</string>
+    <string name="search_hint">Search contacts or numbers</string>
+    <string name="incoming_call">Incoming call</string>
+    <string name="calling">Calling…</string>
+    <string name="call_ended">Call ended</string>
+    <string name="connecting">Connecting…</string>
+    <string name="swipe_reject">Reject</string>
+    <string name="swipe_answer">Answer</string>
+    <string name="mute">Mute</string>
+    <string name="keypad">Keypad</string>
+    <string name="speaker">Speaker</string>
+    <string name="hold">Hold</string>
+    <string name="add_call">Add call</string>
+    <string name="bluetooth">Bluetooth</string>
+    <string name="save_contact">Save</string>
+    <string name="block">Block</string>
+    <string name="message">Message</string>
+    <string name="delete">Delete</string>
+    <string name="copied">Number copied</string>
+    <string name="no_recents">No recent calls</string>
+    <string name="no_contacts">No contacts found</string>
+    <string name="unknown">Unknown</string>
+    <string name="close">Close</string>
+    <string name="deleted">Deleted from call log</string>
+    <string name="call_action">Call</string>
+    <string name="sim_select">Select SIM</string>
+</resources>
