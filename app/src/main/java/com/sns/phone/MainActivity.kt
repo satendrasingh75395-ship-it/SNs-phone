@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.CallLog
 import android.provider.ContactsContract
+import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -58,6 +59,7 @@ class MainActivity : ComponentActivity() {
         requestPermissions.launch(
             arrayOf(
                 Manifest.permission.CALL_PHONE,
+                Manifest.permission.READ_PHONE_STATE,
                 Manifest.permission.READ_CALL_LOG,
                 Manifest.permission.WRITE_CALL_LOG,
                 Manifest.permission.READ_CONTACTS,
@@ -89,6 +91,20 @@ fun SNSDialerSamsungStyleUI() {
     var searchQuery by remember { mutableStateOf("") }
     var callLogs by remember { mutableStateOf(loadCallLogs(context)) }
     var contacts by remember { mutableStateOf(loadContacts(context)) }
+
+    // Dual-SIM selection state
+    var pendingCallNumber by remember { mutableStateOf<String?>(null) }
+    var availableSims by remember { mutableStateOf<List<PhoneAccountHandle>>(emptyList()) }
+
+    val onInitiateCall: (String) -> Unit = { number ->
+        val sims = getCallCapablePhoneAccounts(context)
+        if (sims.size > 1) {
+            availableSims = sims
+            pendingCallNumber = number
+        } else {
+            placeCall(context, number, sims.firstOrNull())
+        }
+    }
 
     Scaffold(
         containerColor = Color(0xFF0A0F0D),
@@ -153,7 +169,9 @@ fun SNSDialerSamsungStyleUI() {
                     Column(modifier = Modifier.fillMaxSize()) {
                         // Top Brand Bar
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -176,12 +194,15 @@ fun SNSDialerSamsungStyleUI() {
                             it.number.contains(dialedNumber) || it.name.contains(dialedNumber, ignoreCase = true)
                         }
                         LazyColumn(
-                            modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp)
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp)
                         ) {
                             items(matching, key = { it.id }) { entry ->
                                 SwipeableCallLogItem(
                                     entry = entry,
-                                    onCall = { placeCall(context, entry.number) },
+                                    onCall = { onInitiateCall(entry.number) },
                                     onMessage = {
                                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("sms:${entry.number}")))
                                     },
@@ -211,7 +232,9 @@ fun SNSDialerSamsungStyleUI() {
                         ) {
                             // Custom Display + Copy + Backspace
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
@@ -248,7 +271,9 @@ fun SNSDialerSamsungStyleUI() {
                             )
                             keys.forEach { row ->
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 4.dp),
                                     horizontalArrangement = Arrangement.SpaceEvenly
                                 ) {
                                     row.forEach { digit ->
@@ -269,19 +294,28 @@ fun SNSDialerSamsungStyleUI() {
                             Spacer(modifier = Modifier.height(10.dp))
 
                             FloatingActionButton(
-                                onClick = { if (dialedNumber.isNotEmpty()) placeCall(context, dialedNumber) },
+                                onClick = { if (dialedNumber.isNotEmpty()) onInitiateCall(dialedNumber) },
                                 containerColor = Color(0xFF39FF14),
                                 shape = CircleShape,
                                 modifier = Modifier.size(68.dp)
                             ) {
-                                Icon(Icons.Default.Call, contentDescription = stringResource(R.string.call_action), tint = Color.Black, modifier = Modifier.size(32.dp))
+                                Icon(
+                                    Icons.Default.Call,
+                                    contentDescription = stringResource(R.string.call_action),
+                                    tint = Color.Black,
+                                    modifier = Modifier.size(32.dp)
+                                )
                             }
                         }
                     }
                 }
                 1 -> {
                     // Recents Tab
-                    Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(12.dp)
+                    ) {
                         Text(
                             text = stringResource(R.string.tab_recents),
                             color = Color.White,
@@ -298,7 +332,7 @@ fun SNSDialerSamsungStyleUI() {
                                 items(callLogs, key = { it.id }) { entry ->
                                     SwipeableCallLogItem(
                                         entry = entry,
-                                        onCall = { placeCall(context, entry.number) },
+                                        onCall = { onInitiateCall(entry.number) },
                                         onMessage = {
                                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("sms:${entry.number}")))
                                         },
@@ -322,13 +356,19 @@ fun SNSDialerSamsungStyleUI() {
                 }
                 2 -> {
                     // Contacts Tab
-                    Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(12.dp)
+                    ) {
                         OutlinedTextField(
                             value = searchQuery,
                             onValueChange = { searchQuery = it },
                             placeholder = { Text(stringResource(R.string.search_hint), color = Color.Gray) },
                             singleLine = true,
-                            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 12.dp),
                             shape = RoundedCornerShape(16.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = Color(0xFF39FF14),
@@ -349,7 +389,7 @@ fun SNSDialerSamsungStyleUI() {
                                 items(filtered, key = { it.id }) { contact ->
                                     SwipeableCallLogItem(
                                         entry = CallLogEntry(contact.id, contact.number, contact.name, 0),
-                                        onCall = { placeCall(context, contact.number) },
+                                        onCall = { onInitiateCall(contact.number) },
                                         onMessage = {
                                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("sms:${contact.number}")))
                                         },
@@ -363,6 +403,65 @@ fun SNSDialerSamsungStyleUI() {
                 }
             }
         }
+    }
+
+    // Dual-SIM Selection Pop-up Dialog
+    if (pendingCallNumber != null && availableSims.isNotEmpty()) {
+        val numberToCall = pendingCallNumber!!
+        AlertDialog(
+            onDismissRequest = { pendingCallNumber = null },
+            containerColor = Color(0xFF151E1A),
+            titleContentColor = Color(0xFF39FF14),
+            title = {
+                Text(
+                    text = stringResource(R.string.sim_select),
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = numberToCall,
+                        color = Color.LightGray,
+                        fontSize = 15.sp
+                    )
+                    availableSims.forEachIndexed { index, accountHandle ->
+                        val simLabel = getSimDisplayName(context, accountHandle, index + 1)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFF1E2B25))
+                                .clickable {
+                                    pendingCallNumber = null
+                                    placeCall(context, numberToCall, accountHandle)
+                                }
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.SimCard,
+                                contentDescription = null,
+                                tint = Color(0xFF39FF14),
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = simLabel,
+                                color = Color.White,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { pendingCallNumber = null }) {
+                    Text(stringResource(R.string.close), color = Color.LightGray)
+                }
+            }
+        )
     }
 }
 
@@ -415,19 +514,48 @@ fun SwipeableCallLogItem(
         Row {
             if (entry.name.isEmpty()) {
                 IconButton(onClick = onSave) {
-                    Icon(Icons.Default.PersonAdd, contentDescription = stringResource(R.string.save_contact), tint = Color(0xFF39FF14), modifier = Modifier.size(20.dp))
+                    Icon(
+                        Icons.Default.PersonAdd,
+                        contentDescription = stringResource(R.string.save_contact),
+                        tint = Color(0xFF39FF14),
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
             IconButton(onClick = onDelete) {
-                Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.delete), tint = Color(0xFFFF5252), modifier = Modifier.size(20.dp))
+                Icon(
+                    Icons.Default.Delete,
+                    contentDescription = stringResource(R.string.delete),
+                    tint = Color(0xFFFF5252),
+                    modifier = Modifier.size(20.dp)
+                )
             }
         }
     }
 }
 
-fun placeCall(context: Context, number: String) {
+@SuppressLint("MissingPermission")
+fun getCallCapablePhoneAccounts(context: Context): List<PhoneAccountHandle> {
+    if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
+        return emptyList()
+    }
+    val telecomManager = context.getSystemService(Context.TELECOM_SERVICE) as TelecomManager
+    return telecomManager.callCapablePhoneAccounts ?: emptyList()
+}
+
+fun getSimDisplayName(context: Context, handle: PhoneAccountHandle, fallbackIndex: Int): String {
+    val telecomManager = context.getSystemService(Context.TELECOM_SERVICE) as TelecomManager
+    val label = telecomManager.getPhoneAccount(handle)?.label?.toString()
+    return if (!label.isNullOrBlank()) "SIM $fallbackIndex - $label" else "SIM $fallbackIndex"
+}
+
+fun placeCall(context: Context, number: String, phoneAccountHandle: PhoneAccountHandle? = null) {
     if (ContextCompat.checkSelfPermission(context, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
-        val intent = Intent(Intent.ACTION_CALL, Uri.parse("tel:$number"))
+        val intent = Intent(Intent.ACTION_CALL, Uri.parse("tel:$number")).apply {
+            if (phoneAccountHandle != null) {
+                putExtra(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, phoneAccountHandle)
+            }
+        }
         context.startActivity(intent)
     }
 }
@@ -488,4 +616,3 @@ fun deleteCallLogEntry(context: Context, id: String) {
         context.contentResolver.delete(CallLog.Calls.CONTENT_URI, "${CallLog.Calls._ID} = ?", arrayOf(id))
     }
 }
-
