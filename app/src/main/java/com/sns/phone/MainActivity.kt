@@ -76,9 +76,10 @@ class MainActivity : ComponentActivity() {
         val telecomManager = getSystemService(Context.TELECOM_SERVICE) as TelecomManager
         if (telecomManager.defaultDialerPackage != packageName) {
             val intent = Intent(TelecomManager.ACTION_CHANGE_DEFAULT_DIALER).apply {
-                putExtra(TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE, packageName)
+              putExtra(TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME, packageName)
+
             }
-            startActivity(intent)
+            startActivity(bbintent)
         }
     }
 }
