@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
               putExtra(TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME, packageName)
 
             }
-            startActivity(bbintent)
+            startActivity(intent)
         }
     }
 }
