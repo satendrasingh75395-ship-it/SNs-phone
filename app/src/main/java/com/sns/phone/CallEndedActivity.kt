@@ -1,13 +1,14 @@
 package com.sns.phone
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.provider.BlockedNumberContract
 import android.provider.ContactsContract
+import android.telecom.TelecomManager
 import android.widget.Button
 import android.widget.TextView
 
@@ -33,7 +34,8 @@ class CallEndedActivity : Activity() {
         }
 
         findViewById<Button>(R.id.btnBlock).setOnClickListener {
-            startActivity(BlockedNumberContract.createManageBlockedNumbersIntent())
+            val telecomManager = getSystemService(Context.TELECOM_SERVICE) as TelecomManager
+            startActivity(telecomManager.createManageBlockedNumbersIntent())
         }
 
         findViewById<Button>(R.id.btnCallAgain).setOnClickListener {
