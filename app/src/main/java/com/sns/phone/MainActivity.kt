@@ -19,7 +19,7 @@ import android.telecom.TelecomManager
 import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
+class MainActivity : ComponentActivity()
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -49,7 +49,7 @@ import kotlin.math.roundToInt
 data class CallLogEntry(val id: String, val number: String, val name: String, val type: Int)
 data class ContactEntry(val id: String, val name: String, val number: String)
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : ComponentActivity()
 
     private val requestPermissions =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -625,7 +625,8 @@ fun loadContacts(context: Context): List<ContactEntry> {
             val id = it.getString(it.getColumnIndex(ContactsContract.CommonDataKinds.Phone.CONTACT_ID))
             val name = it.getString(it.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)) ?: ""
             val number = it.getString(it.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)) ?: ""
-            list.add(ContactEntry(id, name, number))
+            list.add(ContactEntry(id, name, number, null))
+            
         }
     }
     return list
