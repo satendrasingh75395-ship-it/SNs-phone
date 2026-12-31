@@ -1,5 +1,4 @@
 
-
 package com.sns.phone
 
 import android.animation.ValueAnimator
