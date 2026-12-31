@@ -33,6 +33,7 @@ class RecentsActivity : AppCompatActivity() {
     private val callList = mutableListOf<CallLogItem>()
     private val selectedIds = mutableSetOf<String>()
     private var isSelectionMode = false
+    private var expandedPosition = -1
     private lateinit var adapter: CallLogAdapter
 
     private val PERMISSION_REQUEST_CODE = 201
@@ -40,12 +41,13 @@ class RecentsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_recents)
-      findViewById<Button>(R.id.navKeypad).setOnClickListener {
-    startActivity(Intent(this, DialerActivity::class.java))
-}
-findViewById<Button>(R.id.navContacts).setOnClickListener {
-    startActivity(Intent(this, ContactsActivity::class.java))
-}
+
+        findViewById<Button>(R.id.navKeypad).setOnClickListener {
+            startActivity(Intent(this, DialerActivity::class.java))
+        }
+        findViewById<Button>(R.id.navContacts).setOnClickListener {
+            startActivity(Intent(this, ContactsActivity::class.java))
+        }
 
         rvCallLogs = findViewById(R.id.rvCallLogs)
         btnDeleteSelected = findViewById(R.id.btnDeleteSelected)
@@ -55,13 +57,9 @@ findViewById<Button>(R.id.navContacts).setOnClickListener {
         rvCallLogs.layoutManager = LinearLayoutManager(this)
         rvCallLogs.adapter = adapter
 
-        // परमिशन चेक करके कॉल लॉग लोड करें
         checkPermissionsAndLoad()
-
-        // Swipe to Call (Right) & Swipe to Message (Left) जोड़ें
         attachSwipeToCallAndMessage()
 
-        // डिलीट बटन क्लिक
         btnDeleteSelected.setOnClickListener {
             if (selectedIds.isNotEmpty()) {
                 AlertDialog.Builder(this)
@@ -135,6 +133,7 @@ findViewById<Button>(R.id.navContacts).setOnClickListener {
         Toast.makeText(this, "${selectedIds.size} नंबर डिलीट हो गए", Toast.LENGTH_SHORT).show()
         selectedIds.clear()
         isSelectionMode = false
+        expandedPosition = -1
         updateHeader()
         loadCallLogs()
     }
@@ -155,8 +154,8 @@ findViewById<Button>(R.id.navContacts).setOnClickListener {
             0,
             ItemTouchHelper.RIGHT or ItemTouchHelper.LEFT
         ) {
-            private val greenBg = ColorDrawable(Color.parseColor("#1CB85C")) // Call
-            private val blueBg = ColorDrawable(Color.parseColor("#2196F3"))  // Message
+            private val greenBg = ColorDrawable(Color.parseColor("#1CB85C"))
+            private val blueBg = ColorDrawable(Color.parseColor("#2196F3"))
 
             override fun onMove(
                 rv: RecyclerView,
@@ -170,7 +169,6 @@ findViewById<Button>(R.id.navContacts).setOnClickListener {
                 val number = callList[pos].number
 
                 if (direction == ItemTouchHelper.RIGHT) {
-                    // दाईं तरफ स्वाइप -> Call
                     val hasCallPerm = ContextCompat.checkSelfPermission(
                         this@RecentsActivity,
                         Manifest.permission.CALL_PHONE
@@ -181,12 +179,10 @@ findViewById<Button>(R.id.navContacts).setOnClickListener {
                     )
                     startActivity(callIntent)
                 } else if (direction == ItemTouchHelper.LEFT) {
-                    // बाईं तरफ स्वाइप -> Message
                     val smsIntent = Intent(Intent.ACTION_VIEW, Uri.parse("smsto:$number"))
                     startActivity(smsIntent)
                 }
 
-                // आइटम को वापस अपनी जगह पर दिखाएँ
                 adapter.notifyItemChanged(pos)
             }
 
@@ -209,40 +205,68 @@ findViewById<Button>(R.id.navContacts).setOnClickListener {
         ItemTouchHelper(swipeCallback).attachToRecyclerView(rvCallLogs)
     }
 
+    // यही वह दूसरा कोड है जो यहाँ नीचे (पुराने Adapter की जगह) लगा है
     inner class CallLogAdapter : RecyclerView.Adapter<CallLogAdapter.VH>() {
         inner class VH(view: View) : RecyclerView.ViewHolder(view) {
-            val tvName: TextView = view.findViewById(android.R.id.text1)
-            val tvNumber: TextView = view.findViewById(android.R.id.text2)
+            val tvName: TextView = view.findViewById(R.id.tvNameOrNumber)
+            val tvPhone: TextView = view.findViewById(R.id.tvPhoneNumber)
+            val layoutExpanded: View = view.findViewById(R.id.layoutExpanded)
+            val btnCall: Button = view.findViewById(R.id.btnActionCall)
+            val btnMsg: Button = view.findViewById(R.id.btnActionMsg)
+            val btnVideo: Button = view.findViewById(R.id.btnActionVideo)
+            val btnInfo: Button = view.findViewById(R.id.btnActionInfo)
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
             val view = LayoutInflater.from(parent.context)
-                .inflate(android.R.layout.simple_list_item_2, parent, false)
+                .inflate(R.layout.item_call_log_expandable, parent, false)
             return VH(view)
         }
 
         override fun onBindViewHolder(holder: VH, position: Int) {
             val item = callList[position]
             holder.tvName.text = item.nameOrNumber
-            holder.tvNumber.text = item.number
+            holder.tvPhone.text = "Mobile ${item.number}"
+
+            val isExpanded = position == expandedPosition && !isSelectionMode
+            holder.layoutExpanded.visibility = if (isExpanded) View.VISIBLE else View.GONE
+
             holder.itemView.setBackgroundColor(
                 if (selectedIds.contains(item.id)) Color.parseColor("#E3F2FD") else Color.WHITE
             )
 
-            // 1-2 सेकंड दबाकर रखने (Long Press) पर Multi-Delete Mode चालू होगा
-            holder.itemView.setOnLongClickListener {
-                if (!isSelectionMode) {
-                    isSelectionMode = true
+            holder.itemView.setOnClickListener {
+                if (isSelectionMode) {
+                    toggleSelection(item.id)
+                } else {
+                    expandedPosition = if (isExpanded) -1 else position
+                    notifyDataSetChanged()
                 }
+            }
+
+            holder.itemView.setOnLongClickListener {
+                isSelectionMode = true
+                expandedPosition = -1
                 toggleSelection(item.id)
                 true
             }
 
-            // Selection Mode में एक-एक करके टैप करके 1, 2, 3... चुनें
-            holder.itemView.setOnClickListener {
-                if (isSelectionMode) {
-                    toggleSelection(item.id)
-                }
+            holder.btnCall.setOnClickListener {
+                val hasPerm = ContextCompat.checkSelfPermission(
+                    this@RecentsActivity, Manifest.permission.CALL_PHONE
+                ) == PackageManager.PERMISSION_GRANTED
+                startActivity(
+                    Intent(if (hasPerm) Intent.ACTION_CALL else Intent.ACTION_DIAL, Uri.parse("tel:${item.number}"))
+                )
+            }
+            holder.btnMsg.setOnClickListener {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("smsto:${item.number}")))
+            }
+            holder.btnVideo.setOnClickListener {
+                startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${item.number}")))
+            }
+            holder.btnInfo.setOnClickListener {
+                Toast.makeText(this@RecentsActivity, "Number: ${item.number}", Toast.LENGTH_SHORT).show()
             }
         }
 
