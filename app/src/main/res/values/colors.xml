@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_primary">#F2F2F2</color>
+    <color name="card_bg">#FFFFFF</color>
+    <color name="text_primary">#121212</color>
+    <color name="text_secondary">#6B6B6B</color>
+    <color name="divider">#E5E5E5</color>
+
+    <color name="accent_green">#1CB85C</color>
+    <color name="accent_gold">#D49B1A</color>
+    <color name="accent_blue">#0072DE</color>
+
+    <color name="swipe_call_green">#1CB85C</color>
+    <color name="swipe_msg_blue">#0072DE</color>
+    <color name="danger_red">#E53935</color>
+</resources>
+
+
