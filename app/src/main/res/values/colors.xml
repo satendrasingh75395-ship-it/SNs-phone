@@ -1,4 +1,3 @@
-
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="bg_primary">#F2F2F2</color>
@@ -16,5 +15,3 @@
     <color name="danger_red">#E53935</color>
     <color name="sns_icon_background">#1CB85C</color>
 </resources>
-
-
