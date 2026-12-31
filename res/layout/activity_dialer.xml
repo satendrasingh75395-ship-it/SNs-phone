@@ -1,0 +1,253 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg_white"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <!-- Top Header: Phone + Search + Menu -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Phone"
+            android:textColor="@color/text_primary"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btnAddContactTop"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="16dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:text="+ Add"
+            android:textColor="@color/green_call"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btnSearch"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:padding="6dp"
+            android:text="🔍"
+            android:textSize="18sp" />
+    </LinearLayout>
+
+    <!-- Contact Suggestions List -->
+    <TextView
+        android:id="@+id/tvSuggestion"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="Type number to search or add..."
+        android:textColor="@color/text_secondary"
+        android:textSize="14sp" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <!-- Dialed Number Display -->
+    <TextView
+        android:id="@+id/tvDialedNumber"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="16dp"
+        android:gravity="center"
+        android:maxLines="1"
+        android:text=""
+        android:textColor="@color/text_primary"
+        android:textSize="34sp"
+        android:textStyle="normal" />
+
+    <!-- Keypad Rows -->
+    <GridLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:alignmentMode="alignMargins"
+        android:columnCount="3"
+        android:rowCount="4">
+
+        <!-- 1 -->
+        <Button
+            android:id="@+id/btn1"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="72dp"
+            android:layout_columnWeight="1"
+            android:text="1"
+            android:textColor="@color/text_primary"
+            android:textSize="28sp" />
+
+        <!-- 2 -->
+        <Button
+            android:id="@+id/btn2"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="72dp"
+            android:layout_columnWeight="1"
+            android:text="2\nABC"
+            android:textColor="@color/text_primary"
+            android:textSize="24sp" />
+
+        <!-- 3 -->
+        <Button
+            android:id="@+id/btn3"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="72dp"
+            android:layout_columnWeight="1"
+            android:text="3\nDEF"
+            android:textColor="@color/text_primary"
+            android:textSize="24sp" />
+
+        <!-- 4 -->
+        <Button
+            android:id="@+id/btn4"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="72dp"
+            android:layout_columnWeight="1"
+            android:text="4\nGHI"
+            android:textColor="@color/text_primary"
+            android:textSize="24sp" />
+
+        <!-- 5 -->
+        <Button
+            android:id="@+id/btn5"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="72dp"
+            android:layout_columnWeight="1"
+            android:text="5\nJKL"
+            android:textColor="@color/text_primary"
+            android:textSize="24sp" />
+
+        <!-- 6 -->
+        <Button
+            android:id="@+id/btn6"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="72dp"
+            android:layout_columnWeight="1"
+            android:text="6\nMNO"
+            android:textColor="@color/text_primary"
+            android:textSize="24sp" />
+
+        <!-- 7 -->
+        <Button
+            android:id="@+id/btn7"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="72dp"
+            android:layout_columnWeight="1"
+            android:text="7\nPQRS"
+            android:textColor="@color/text_primary"
+            android:textSize="24sp" />
+
+        <!-- 8 -->
+        <Button
+            android:id="@+id/btn8"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="72dp"
+            android:layout_columnWeight="1"
+            android:text="8\nTUV"
+            android:textColor="@color/text_primary"
+            android:textSize="24sp" />
+
+        <!-- 9 -->
+        <Button
+            android:id="@+id/btn9"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="72dp"
+            android:layout_columnWeight="1"
+            android:text="9\nWXYZ"
+            android:textColor="@color/text_primary"
+            android:textSize="24sp" />
+
+        <!-- * -->
+        <Button
+            android:id="@+id/btnStar"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="72dp"
+            android:layout_columnWeight="1"
+            android:text="*"
+            android:textColor="@color/text_primary"
+            android:textSize="30sp" />
+
+        <!-- 0 -->
+        <Button
+            android:id="@+id/btn0"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="72dp"
+            android:layout_columnWeight="1"
+            android:text="0\n+"
+            android:textColor="@color/text_primary"
+            android:textSize="24sp" />
+
+        <!-- # -->
+        <Button
+            android:id="@+id/btnHash"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="72dp"
+            android:layout_columnWeight="1"
+            android:text="#"
+            android:textColor="@color/text_primary"
+            android:textSize="26sp" />
+    </GridLayout>
+
+    <!-- Bottom Action Row: Video | Call | Backspace -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:layout_marginBottom="16dp"
+        android:gravity="center"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/btnVideo"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="56dp"
+            android:layout_weight="1"
+            android:text="📹"
+            android:textSize="22sp" />
+
+        <Button
+            android:id="@+id/btnCall"
+            android:layout_width="72dp"
+            android:layout_height="72dp"
+            android:backgroundTint="@color/green_call"
+            android:text="📞"
+            android:textColor="#FFFFFF"
+            android:textSize="26sp" />
+
+        <Button
+            android:id="@+id/btnDelete"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="56dp"
+            android:layout_weight="1"
+            android:text="⌫"
+            android:textColor="@color/text_secondary"
+            android:textSize="24sp" />
+    </LinearLayout>
+</LinearLayout>
