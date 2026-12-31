@@ -1,8 +1,11 @@
-package com.example.myapp
+package com.example.myapp // अपना package नाम यहाँ डालें
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.provider.ContactsContract
@@ -16,6 +19,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 
@@ -31,9 +35,11 @@ class ContactsActivity : AppCompatActivity() {
     private var isSelectionMode = false
     private lateinit var adapter: ContactAdapter
 
+    private val PERMISSION_REQUEST_CODE = 301
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // आप activity_recents.xml जैसा ही layout इस्तेमाल कर सकते हैं
+        // activity_recents.xml वाला ही layout इस्तेमाल कर सकते हैं
         setContentView(R.layout.activity_recents)
 
         rvContacts = findViewById(R.id.rvCallLogs)
@@ -45,8 +51,13 @@ class ContactsActivity : AppCompatActivity() {
         rvContacts.layoutManager = LinearLayoutManager(this)
         rvContacts.adapter = adapter
 
+        // परमिशन चेक करके कांटेक्ट्स लोड करें
         checkPermissionsAndLoad()
 
+        // Swipe to Call (Right) & Swipe to Message (Left) जोड़ें
+        attachSwipeToCallAndMessage()
+
+        // डिलीट बटन क्लिक
         btnDeleteSelected.setOnClickListener {
             if (selectedItems.isNotEmpty()) {
                 AlertDialog.Builder(this)
@@ -68,8 +79,24 @@ class ContactsActivity : AppCompatActivity() {
             ActivityCompat.requestPermissions(
                 this,
                 arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS),
-                301
+                PERMISSION_REQUEST_CODE
             )
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == PERMISSION_REQUEST_CODE &&
+            grantResults.isNotEmpty() &&
+            grantResults.all { it == PackageManager.PERMISSION_GRANTED }
+        ) {
+            loadContacts()
+        } else {
+            Toast.makeText(this, "कांटेक्ट्स देखने और डिलीट करने के लिए परमिशन ज़रूरी है", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -83,7 +110,8 @@ class ContactsActivity : AppCompatActivity() {
                 ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
                 ContactsContract.CommonDataKinds.Phone.NUMBER
             ),
-            null, null,
+            null,
+            null,
             "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} ASC"
         )
         cursor?.use {
@@ -128,6 +156,65 @@ class ContactsActivity : AppCompatActivity() {
         }
     }
 
+    private fun attachSwipeToCallAndMessage() {
+        val swipeCallback = object : ItemTouchHelper.SimpleCallback(
+            0,
+            ItemTouchHelper.RIGHT or ItemTouchHelper.LEFT
+        ) {
+            private val greenBg = ColorDrawable(Color.parseColor("#1CB85C")) // Call
+            private val blueBg = ColorDrawable(Color.parseColor("#2196F3"))  // Message
+
+            override fun onMove(
+                rv: RecyclerView,
+                vh: RecyclerView.ViewHolder,
+                target: RecyclerView.ViewHolder
+            ) = false
+
+            override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
+                val pos = viewHolder.adapterPosition
+                if (pos == RecyclerView.NO_POSITION) return
+                val number = contactList[pos].number
+
+                if (direction == ItemTouchHelper.RIGHT) {
+                    // दाईं तरफ स्वाइप -> Call
+                    val hasCallPerm = ContextCompat.checkSelfPermission(
+                        this@ContactsActivity,
+                        Manifest.permission.CALL_PHONE
+                    ) == PackageManager.PERMISSION_GRANTED
+                    val callIntent = Intent(
+                        if (hasCallPerm) Intent.ACTION_CALL else Intent.ACTION_DIAL,
+                        Uri.parse("tel:$number")
+                    )
+                    startActivity(callIntent)
+                } else if (direction == ItemTouchHelper.LEFT) {
+                    // बाईं तरफ स्वाइप -> Message
+                    val smsIntent = Intent(Intent.ACTION_VIEW, Uri.parse("smsto:$number"))
+                    startActivity(smsIntent)
+                }
+
+                // आइटम को लिस्ट में वापस अपनी जगह पर दिखाएँ
+                adapter.notifyItemChanged(pos)
+            }
+
+            override fun onChildDraw(
+                c: Canvas, rv: RecyclerView, vh: RecyclerView.ViewHolder,
+                dX: Float, dY: Float, actionState: Int, isCurrentlyActive: Boolean
+            ) {
+                val itemView = vh.itemView
+                if (dX > 0) {
+                    greenBg.setBounds(itemView.left, itemView.top, itemView.left + dX.toInt(), itemView.bottom)
+                    greenBg.draw(c)
+                } else if (dX < 0) {
+                    blueBg.setBounds(itemView.right + dX.toInt(), itemView.top, itemView.right, itemView.bottom)
+                    blueBg.draw(c)
+                }
+                super.onChildDraw(c, rv, vh, dX, dY, actionState, isCurrentlyActive)
+            }
+        }
+
+        ItemTouchHelper(swipeCallback).attachToRecyclerView(rvContacts)
+    }
+
     inner class ContactAdapter : RecyclerView.Adapter<ContactAdapter.VH>() {
         inner class VH(view: View) : RecyclerView.ViewHolder(view) {
             val tvName: TextView = view.findViewById(android.R.id.text1)
@@ -148,13 +235,16 @@ class ContactsActivity : AppCompatActivity() {
                 if (selectedItems.contains(item)) Color.parseColor("#E3F2FD") else Color.WHITE
             )
 
-            // Long press (1-2 सेकंड दबाकर रखने) पर Multi-Delete Mode
+            // 1-2 सेकंड दबाकर रखने (Long Press) पर Multi-Delete Mode चालू होगा
             holder.itemView.setOnLongClickListener {
-                isSelectionMode = true
+                if (!isSelectionMode) {
+                    isSelectionMode = true
+                }
                 toggleSelection(item)
                 true
             }
 
+            // Selection Mode में एक-एक करके टैप करके 1, 2, 3... चुनें
             holder.itemView.setOnClickListener {
                 if (isSelectionMode) {
                     toggleSelection(item)
@@ -176,6 +266,3 @@ class ContactsActivity : AppCompatActivity() {
         override fun getItemCount() = contactList.size
     }
 }
-
-
-
