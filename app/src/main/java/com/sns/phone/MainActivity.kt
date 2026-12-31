@@ -1,3 +1,4 @@
+
 package com.sns.phone
 
 import android.Manifest
@@ -7,16 +8,18 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.RingtoneManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.CallLog
 import android.provider.ContactsContract
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -46,12 +49,39 @@ import kotlin.math.roundToInt
 data class CallLogEntry(val id: String, val number: String, val name: String, val type: Int)
 data class ContactEntry(val id: String, val name: String, val number: String)
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
 
     private val requestPermissions =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             promptDefaultDialer()
         }
+
+    private val photoPickerLauncher = registerForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        ContactSaveHelper.onPhotoPicked(uri)
+    }
+
+    private val ringtonePickerLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val uri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+        }
+        ContactSaveHelper.onRingtonePicked(this, uri)
+    }
+
+    fun openAddContact(number: String) {
+        ContactSaveHelper.showAddContactDialog(
+            this,
+            number,
+            photoPickerLauncher,
+            ringtonePickerLauncher
+        )
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,6 +93,7 @@ class MainActivity : ComponentActivity() {
                 Manifest.permission.READ_CALL_LOG,
                 Manifest.permission.WRITE_CALL_LOG,
                 Manifest.permission.READ_CONTACTS,
+                Manifest.permission.WRITE_CONTACTS,
                 Manifest.permission.SEND_SMS
             )
         )
@@ -76,8 +107,7 @@ class MainActivity : ComponentActivity() {
         val telecomManager = getSystemService(Context.TELECOM_SERVICE) as TelecomManager
         if (telecomManager.defaultDialerPackage != packageName) {
             val intent = Intent(TelecomManager.ACTION_CHANGE_DEFAULT_DIALER).apply {
-              putExtra(TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME, packageName)
-
+                putExtra(TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME, packageName)
             }
             startActivity(intent)
         }
@@ -166,9 +196,8 @@ fun SNSDialerSamsungStyleUI() {
         ) {
             when (selectedTab) {
                 0 -> {
-                    // Keypad Tab (Samsung fixed keypad + live search results behind/above)
+                    // Keypad Tab
                     Column(modifier = Modifier.fillMaxSize()) {
-                        // Top Brand Bar
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -190,7 +219,6 @@ fun SNSDialerSamsungStyleUI() {
                             }
                         }
 
-                        // Live matching results above fixed keypad
                         val matching = if (dialedNumber.isEmpty()) callLogs.take(5) else callLogs.filter {
                             it.number.contains(dialedNumber) || it.name.contains(dialedNumber, ignoreCase = true)
                         }
@@ -208,11 +236,7 @@ fun SNSDialerSamsungStyleUI() {
                                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("sms:${entry.number}")))
                                     },
                                     onSave = {
-                                        val intent = Intent(Intent.ACTION_INSERT).apply {
-                                            type = ContactsContract.Contacts.CONTENT_TYPE
-                                            putExtra(ContactsContract.Intents.Insert.PHONE, entry.number)
-                                        }
-                                        context.startActivity(intent)
+                                        (context as? MainActivity)?.openAddContact(entry.number)
                                     },
                                     onDelete = {
                                         deleteCallLogEntry(context, entry.id)
@@ -231,7 +255,6 @@ fun SNSDialerSamsungStyleUI() {
                                 .padding(horizontal = 16.dp, vertical = 12.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            // Custom Display + Copy + Backspace
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -338,11 +361,7 @@ fun SNSDialerSamsungStyleUI() {
                                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("sms:${entry.number}")))
                                         },
                                         onSave = {
-                                            val intent = Intent(Intent.ACTION_INSERT).apply {
-                                                type = ContactsContract.Contacts.CONTENT_TYPE
-                                                putExtra(ContactsContract.Intents.Insert.PHONE, entry.number)
-                                            }
-                                            context.startActivity(intent)
+                                            (context as? MainActivity)?.openAddContact(entry.number)
                                         },
                                         onDelete = {
                                             deleteCallLogEntry(context, entry.id)
@@ -617,3 +636,7 @@ fun deleteCallLogEntry(context: Context, id: String) {
         context.contentResolver.delete(CallLog.Calls.CONTENT_URI, "${CallLog.Calls._ID} = ?", arrayOf(id))
     }
 }
+
+
+
+
