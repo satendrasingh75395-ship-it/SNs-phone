@@ -1,5 +1,6 @@
 package com.sns.phone
 
+import android.app.Activity
 import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
@@ -9,9 +10,8 @@ import android.view.View
 import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AppCompatActivity
 
-class SNSInCallActivity : AppCompatActivity() {
+class SNSInCallActivity : Activity() {
 
     private lateinit var tvStatus: TextView
     private lateinit var tvTimer: TextView
@@ -94,7 +94,7 @@ class SNSInCallActivity : AppCompatActivity() {
 
     private fun setupSwipeGesture() {
         val handle = findViewById<View>(R.id.btnSwipeHandle)
-        handle.setOnTouchListener { _, event ->
+        handle.setOnTouchListener { _: View, event: MotionEvent ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     startX = event.rawX
