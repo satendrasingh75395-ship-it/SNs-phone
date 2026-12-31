@@ -158,6 +158,3 @@ class DialerActivity : AppCompatActivity() {
         }
     }
 }
-
-
-
