@@ -13,4 +13,5 @@
     <color name="swipe_call_green">#1CB85C</color>
     <color name="swipe_msg_blue">#0072DE</color>
     <color name="danger_red">#EF5350</color>
+    <color name="sns_icon_background">#1CB85C</color>
 </resources>
