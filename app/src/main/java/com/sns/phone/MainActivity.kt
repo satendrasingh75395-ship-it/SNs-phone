@@ -44,6 +44,7 @@ import androidx.core.content.ContextCompat
 import kotlin.math.roundToInt
 
 data class CallLogEntry(val id: String, val number: String, val name: String, val type: Int)
+data class ContactEntry(val id: String, val name: String, val number: String, val photoUri: String? = null)
 
 class MainActivity : ComponentActivity() {
 
