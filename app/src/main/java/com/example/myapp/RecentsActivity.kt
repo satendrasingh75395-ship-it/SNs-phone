@@ -40,6 +40,12 @@ class RecentsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_recents)
+      findViewById<Button>(R.id.navKeypad).setOnClickListener {
+    startActivity(Intent(this, DialerActivity::class.java))
+}
+findViewById<Button>(R.id.navContacts).setOnClickListener {
+    startActivity(Intent(this, ContactsActivity::class.java))
+}
 
         rvCallLogs = findViewById(R.id.rvCallLogs)
         btnDeleteSelected = findViewById(R.id.btnDeleteSelected)
