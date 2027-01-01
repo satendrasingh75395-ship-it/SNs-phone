@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#F6F6F6"
+    android:orientation="vertical"
+    android:padding="20dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Call display while using apps"
+        android:textColor="#1C1C1C"
+        android:textSize="22sp"
+        android:textStyle="bold" />
+
+    <RadioGroup
+        android:id="@+id/rgDisplayMode"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:background="#FFFFFF"
+        android:padding="16dp">
+
+        <RadioButton
+            android:id="@+id/rbFullScreen"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Full screen"
+            android:textSize="16sp" />
+
+        <RadioButton
+            android:id="@+id/rbSmallPopup"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Small pop-up"
+            android:textSize="16sp" />
+
+        <RadioButton
+            android:id="@+id/rbMiniPopup"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Mini pop-up"
+            android:textSize="16sp" />
+    </RadioGroup>
+
+    <Switch
+        android:id="@+id/swKeepInPopup"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:background="#FFFFFF"
+        android:padding="18dp"
+        android:text="Keep calls in pop-up"
+        android:textSize="16sp" />
+</LinearLayout>
+
+
+
