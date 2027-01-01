@@ -58,7 +58,9 @@
         <activity android:name=".ContactProfileActivity" android:exported="false" />
         <activity android:name=".CallSettingsActivity" android:exported="false" />
         <activity android:name=".CallDisplaySettingsActivity" android:exported="false" />
-
+        <activity android:name=".CallHistoryActivity" android:exported="false" />
+        <activity android:name=".SearchContactsActivity" android:exported="false" />
+                
     </application>
 
 </manifest>
