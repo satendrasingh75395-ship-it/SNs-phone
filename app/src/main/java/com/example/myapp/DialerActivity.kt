@@ -93,6 +93,11 @@ class DialerActivity : AppCompatActivity() {
                 Toast.makeText(this, "Pehle number type karein", Toast.LENGTH_SHORT).show()
             }
         }
+        // Search button
+findViewById<TextView>(R.id.btnSearch).setOnClickListener {
+    startActivity(Intent(this, SearchContactsActivity::class.java))
+}
+
     }
 
     private fun updateDisplay() {
