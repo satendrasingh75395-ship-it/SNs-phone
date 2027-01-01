@@ -266,6 +266,12 @@ class RecentsActivity : AppCompatActivity() {
                 startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${item.number}")))
             }
             holder.btnInfo.setOnClickListener {
+                val intent = Intent(this@RecentsActivity, CallHistoryActivity::class.java).apply {
+    putExtra("CONTACT_NAME", item.nameOrNumber)
+    putExtra("PHONE_NUMBER", item.number)
+}
+startActivity(intent)
+
                 Toast.makeText(this@RecentsActivity, "Number: ${item.number}", Toast.LENGTH_SHORT).show()
             }
         }
