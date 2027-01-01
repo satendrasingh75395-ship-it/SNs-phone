@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/rootIncoming"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_normal_animated"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:padding="24dp">
+
+    <TextView
+        android:id="@+id/tvIncomingStatus"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="40dp"
+        android:text="Incoming call"
+        android:textColor="#FFFFFF"
+        android:textSize="16sp" />
+
+    <!-- कॉन्टैक्ट फ़ोटो -->
+    <ImageView
+        android:id="@+id/ivIncomingPhoto"
+        android:layout_width="120dp"
+        android:layout_height="120dp"
+        android:layout_marginTop="36dp"
+        android:background="@drawable/bg_circle_grey"
+        android:padding="4dp"
+        android:scaleType="centerCrop"
+        android:src="@android:drawable/ic_menu_myplaces" />
+
+    <!-- नाम (सेव होने पर) -->
+    <TextView
+        android:id="@+id/tvIncomingName"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:text="Unknown"
+        android:textColor="#FFFFFF"
+        android:textSize="28sp"
+        android:textStyle="bold" />
+
+    <!-- नंबर छोटे अक्षरों में -->
+    <TextView
+        android:id="@+id/tvIncomingNumber"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:text="+91 98765 43210"
+        android:textColor="#E0E0E0"
+        android:textSize="14sp" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <!-- Answer / Decline Buttons -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="32dp"
+        android:gravity="center"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/btnAnswer"
+            android:layout_width="72dp"
+            android:layout_height="72dp"
+            android:layout_marginEnd="60dp"
+            android:background="@drawable/bg_circle_green"
+            android:gravity="center"
+            android:text="📞"
+            android:textSize="26sp" />
+
+        <TextView
+            android:id="@+id/btnDecline"
+            android:layout_width="72dp"
+            android:layout_height="72dp"
+            android:background="@drawable/bg_circle_red"
+            android:gravity="center"
+            android:text="✖"
+            android:textColor="#FFFFFF"
+            android:textSize="26sp" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/tvBlockReport"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="20dp"
+        android:text="Block / Report number"
+        android:textColor="#FFFFFF"
+        android:textSize="14sp" />
+</LinearLayout>
+
+
+
+
