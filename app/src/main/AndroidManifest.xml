@@ -15,8 +15,8 @@
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <uses-permission android:name="android.permission.WRITE_CALL_LOG" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-
-    <application
+    
+            <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -37,12 +37,12 @@
             </intent-filter>
         </activity>
 
-        <!-- 2. Recents (Call History + Long-press Delete + Swipe to Call/Message) -->
+        <!-- 2. Recents -->
         <activity
             android:name=".RecentsActivity"
             android:exported="false" />
 
-        <!-- 3. Contacts (Contact List + Long-press Delete + Swipe to Call/Message) -->
+        <!-- 3. Contacts -->
         <activity
             android:name=".ContactsActivity"
             android:exported="false" />
@@ -51,6 +51,13 @@
         <activity
             android:name=".CallEndedActivity"
             android:exported="false" />
+
+        <!-- 5. Nayi Activities (Yahan aayengi) -->
+        <activity android:name=".IncomingCallActivity" android:exported="false" />
+        <activity android:name=".InCallActivity" android:exported="false" />
+        <activity android:name=".ContactProfileActivity" android:exported="false" />
+        <activity android:name=".CallSettingsActivity" android:exported="false" />
+        <activity android:name=".CallDisplaySettingsActivity" android:exported="false" />
 
     </application>
 
