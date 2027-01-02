@@ -1,167 +1,94 @@
+
 package com.sns.phone
 
 import android.Manifest
-import android.accounts.AccountManager
-import android.app.Activity
-import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
-import android.provider.ContactsContract
-import android.widget.Button
-import android.widget.TextView
+import android.view.View
+import android.widget.EditText
+import android.widget.ImageButton
 import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 
-class DialerActivity : Activity() {
+class DialerActivity : AppCompatActivity() {
 
-    private lateinit var tvNumber: TextView
-    private lateinit var tvSuggestion: TextView
-    private val currentNumber = StringBuilder()
-    private val CALL_PERMISSION_CODE = 101
+    private lateinit var etPhoneNumber: EditText
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_dialer)
 
-        tvNumber = findViewById(R.id.tvDialedNumber)
-        tvSuggestion = findViewById(R.id.tvSuggestion)
+        etPhoneNumber = findViewById(R.id.etPhoneNumber)
 
-        val digitButtons = mapOf(
-            R.id.btn0 to "0", R.id.btn1 to "1", R.id.btn2 to "2",
-            R.id.btn3 to "3", R.id.btn4 to "4", R.id.btn5 to "5",
-            R.id.btn6 to "6", R.id.btn7 to "7", R.id.btn8 to "8",
-            R.id.btn9 to "9", R.id.btnStar to "*", R.id.btnHash to "#"
+        val keys = listOf(
+            R.id.key0 to "0",
+            R.id.key1 to "1",
+            R.id.key2 to "2",
+            R.id.key3 to "3",
+            R.id.key4 to "4",
+            R.id.key5 to "5",
+            R.id.key6 to "6",
+            R.id.key7 to "7",
+            R.id.key8 to "8",
+            R.id.key9 to "9",
+            R.id.keyStar to "*",
+            R.id.keyHash to "#"
         )
 
-        digitButtons.forEach { (id, digit) ->
-            findViewById<Button>(id).setOnClickListener {
-                currentNumber.append(digit)
-                updateDisplay()
+        for ((id, digit) in keys) {
+            findViewById<View>(id)?.setOnClickListener {
+                etPhoneNumber.append(digit)
             }
         }
 
-        // Long press 0 for '+'
-        findViewById<Button>(R.id.btn0).setOnLongClickListener {
-            currentNumber.append("+")
-            updateDisplay()
+        // Long-press 0 to type +
+        findViewById<View>(R.id.key0)?.setOnLongClickListener {
+            etPhoneNumber.append("+")
             true
         }
 
-        // Backspace button
-        findViewById<Button>(R.id.btnDelete).setOnClickListener {
-            if (currentNumber.isNotEmpty()) {
-                currentNumber.deleteCharAt(currentNumber.length - 1)
-                updateDisplay()
+        // Backspace
+        val btnBackspace = findViewById<ImageButton>(R.id.btnBackspace)
+        btnBackspace?.setOnClickListener {
+            val current = etPhoneNumber.text.toString()
+            if (current.isNotEmpty()) {
+                etPhoneNumber.setText(current.dropLast(1))
+                etPhoneNumber.setSelection(etPhoneNumber.text.length)
             }
         }
-
-        // Long press backspace to clear all
-        findViewById<Button>(R.id.btnDelete).setOnLongClickListener {
-            currentNumber.clear()
-            updateDisplay()
+        btnBackspace?.setOnLongClickListener {
+            etPhoneNumber.setText("")
             true
         }
 
         // Call button
-        findViewById<Button>(R.id.btnCall).setOnClickListener {
-            val number = currentNumber.toString()
-            if (number.isNotEmpty()) {
-                makeCall(number)
+        findViewById<ImageButton>(R.id.btnCall)?.setOnClickListener {
+            val number = etPhoneNumber.text.toString().trim()
+            if (number.isEmpty()) {
+                Toast.makeText(this, "Enter a number", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE)
+                == PackageManager.PERMISSION_GRANTED
+            ) {
+                startActivity(Intent(Intent.ACTION_CALL, Uri.parse("tel:$number")))
             } else {
-                Toast.makeText(this, "Pehle number type karein", Toast.LENGTH_SHORT).show()
+                ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.CALL_PHONE), 101)
             }
         }
 
-        // Video button
-        findViewById<Button>(R.id.btnVideo).setOnClickListener {
-            val number = currentNumber.toString()
-            if (number.isNotEmpty()) {
-                val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number"))
-                startActivity(intent)
-            }
-        }
-
-        // Add Contact button (SIM / Phone / Email ID choice)
-        findViewById<TextView>(R.id.btnAddContactTop).setOnClickListener {
-            val number = currentNumber.toString()
-            if (number.isNotEmpty()) {
-                showSaveLocationDialog(number)
-            } else {
-                Toast.makeText(this, "Pehle number type karein", Toast.LENGTH_SHORT).show()
-            }
+        // Video call button
+        findViewById<ImageButton>(R.id.btnVideoCall)?.setOnClickListener {
+            Toast.makeText(this, "Video call clicked", Toast.LENGTH_SHORT).show()
         }
 
         // Search button
-        findViewById<TextView>(R.id.btnSearch).setOnClickListener {
-            startActivity(Intent(this, SearchContactsActivity::class.java))
-        }
-    }
-
-    private fun updateDisplay() {
-        tvNumber.text = currentNumber.toString()
-        tvSuggestion.text = if (currentNumber.isEmpty()) {
-            "Type number to search or add..."
-        } else {
-            "Tap '+ Add' to save ${currentNumber}"
-        }
-    }
-
-    private fun showSaveLocationDialog(phoneNumber: String) {
-        val options = arrayOf("SIM Card", "Phone Storage", "Email ID (Google Account)")
-        AlertDialog.Builder(this)
-            .setTitle("Contact kahan save karein?")
-            .setItems(options) { _, which ->
-                when (which) {
-                    0 -> openAddContact(phoneNumber, "sim", "SIM")
-                    1 -> openAddContact(phoneNumber, "phone", "Phone")
-                    2 -> chooseEmailAccountAndSave(phoneNumber)
-                }
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
-    private fun chooseEmailAccountAndSave(phoneNumber: String) {
-        val accountManager = AccountManager.get(this)
-        val accounts = accountManager.accounts
-        if (accounts.isEmpty()) {
-            openAddContact(phoneNumber, null, null)
-            return
-        }
-        val names = accounts.map { it.name }.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle("Email ID chunein")
-            .setItems(names) { _, idx ->
-                val acc = accounts[idx]
-                openAddContact(phoneNumber, acc.type, acc.name)
-            }
-            .show()
-    }
-
-    private fun openAddContact(phoneNumber: String, accountType: String?, accountName: String?) {
-        val intent = Intent(ContactsContract.Intents.Insert.ACTION).apply {
-            type = ContactsContract.RawContacts.CONTENT_TYPE
-            putExtra(ContactsContract.Intents.Insert.PHONE, phoneNumber)
-            if (accountType != null && accountName != null) {
-                putExtra(ContactsContract.RawContacts.ACCOUNT_TYPE, accountType)
-                putExtra(ContactsContract.RawContacts.ACCOUNT_NAME, accountName)
-            }
-        }
-        startActivity(intent)
-    }
-
-    private fun makeCall(number: String) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
-            checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED
-        ) {
-            requestPermissions(arrayOf(Manifest.permission.CALL_PHONE), CALL_PERMISSION_CODE)
-        } else {
-            val intent = Intent(Intent.ACTION_CALL, Uri.parse("tel:$number"))
-            startActivity(intent)
+        findViewById<ImageButton>(R.id.btnSearch)?.setOnClickListener {
+            Toast.makeText(this, "Search clicked", Toast.LENGTH_SHORT).show()
         }
     }
 }
-
- 
