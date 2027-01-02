@@ -31,8 +31,8 @@
     <color name="text_secondary">@color/sns_text_secondary</color>
     <color name="divider">@color/sns_divider</color>
     <color name="accent_green">@color/sns_call_green</color>
+    <color name="sns_icon_background">#00C853</color>
 </resources>
-
 
 
 
