@@ -1,4 +1,4 @@
-package com.example.myapp
+package com.sns.phone
 
 import android.content.Intent
 import android.net.Uri
