@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="14dp"
+    android:background="#FFFFFF">
+
+    <TextView
+        android:id="@+id/tvNameOrNumber"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Name or Number"
+        android:textSize="16sp"
+        android:textStyle="bold"
+        android:textColor="#000000" />
+
+    <TextView
+        android:id="@+id/tvPhoneNumber"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Mobile"
+        android:textSize="13sp"
+        android:textColor="#666666"
+        android:layout_marginTop="2dp" />
+
+    <LinearLayout
+        android:id="@+id/layoutExpanded"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center"
+        android:visibility="gone"
+        android:layout_marginTop="10dp">
+
+        <Button
+            android:id="@+id/btnActionCall"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1"
+            android:text="Call"
+            android:textSize="12sp"
+            android:backgroundTint="#1CB85C"
+            android:textColor="#FFFFFF" />
+
+        <Button
+            android:id="@+id/btnActionMsg"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1"
+            android:text="Msg"
+            android:textSize="12sp"
+            android:layout_marginStart="4dp"
+            android:backgroundTint="#2196F3"
+            android:textColor="#FFFFFF" />
+
+        <Button
+            android:id="@+id/btnActionVideo"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1"
+            android:text="Video"
+            android:textSize="12sp"
+            android:layout_marginStart="4dp"
+            android:backgroundTint="#009688"
+            android:textColor="#FFFFFF" />
+
+        <Button
+            android:id="@+id/btnActionInfo"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1"
+            android:text="Info"
+            android:textSize="12sp"
+            android:layout_marginStart="4dp"
+            android:backgroundTint="#607D8B"
+            android:textColor="#FFFFFF" />
+    </LinearLayout>
+
+</LinearLayout>
+
+
