@@ -52,10 +52,8 @@
         android:hint=""
         android:inputType="phone"
         android:maxLines="1"
-        android:showSoftInputOnFocus="false"
         android:textColor="@color/sns_text_primary"
         android:textSize="36sp"
-        android:showSoftInputOnFocus="false"
         android:textStyle="bold" />
         
 
