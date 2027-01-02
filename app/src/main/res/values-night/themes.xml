@@ -1,8 +1,8 @@
+
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.SNSPhone" parent="Theme.Material3.DayNight.NoActionBar">
+    <style name="Theme.SNSPhone" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="colorPrimary">@color/sns_call_green</item>
-        <item name="colorOnPrimary">#000000</item>
         <item name="android:windowBackground">@color/sns_bg</item>
         <item name="android:statusBarColor">@color/sns_bg</item>
         <item name="android:windowLightStatusBar">false</item>
@@ -11,6 +11,3 @@
     </style>
 </resources>
 
-
-
- 
