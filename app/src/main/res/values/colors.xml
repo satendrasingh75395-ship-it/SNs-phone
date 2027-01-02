@@ -1,26 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Main Background & Cards (from 19801.jpg / 19808.jpg) -->
+    <!-- Main Background & Cards -->
     <color name="sns_bg">#F2F4F8</color>
     <color name="sns_surface">#FFFFFF</color>
     <color name="sns_nav_bar">#FFFFFF</color>
     <color name="sns_nav_pill">#E5E8EE</color>
 
-    <!-- Text Colors (Sharp Contrast) -->
+    <!-- Text Colors -->
     <color name="sns_text_primary">#111318</color>
     <color name="sns_text_secondary">#6E7681</color>
     <color name="sns_header_blue">#2D4566</color>
 
-    <!-- Action Colors (Swipe & Buttons) -->
+    <!-- Action Colors -->
     <color name="sns_call_green">#00C853</color>
     <color name="sns_call_green_light">#B9E6CE</color>
     <color name="sns_message_blue">#2196F3</color>
     <color name="sns_message_blue_light">#90CAF9</color>
     <color name="sns_video_green">#00B85C</color>
 
-    <!-- Spam & Missed Call Colors (from 19801.jpg / 19806.jpg) -->
+    <!-- Spam & Missed Call Colors -->
     <color name="sns_spam_red">#E53935</color>
     <color name="sns_spam_bg_top">#FFE6E6</color>
     <color name="sns_spam_bg_bottom">#E53935</color>
     <color name="sns_divider">#EAECEF</color>
+
+    <!-- Legacy Aliases for activity_call_ended.xml & dialog_add_contact.xml -->
+    <color name="bg_primary">@color/sns_bg</color>
+    <color name="card_bg">@color/sns_surface</color>
+    <color name="text_primary">@color/sns_text_primary</color>
+    <color name="text_secondary">@color/sns_text_secondary</color>
+    <color name="divider">@color/sns_divider</color>
+    <color name="accent_green">@color/sns_call_green</color>
 </resources>
+
+
+
+
+
+
+
+
