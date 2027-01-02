@@ -55,8 +55,9 @@
         android:showSoftInputOnFocus="false"
         android:textColor="@color/sns_text_primary"
         android:textSize="36sp"
-        android:textStyle="bold" />
         android:showSoftInputOnFocus="false"
+        android:textStyle="bold" />
+        
 
     <!-- Fixed 3x4 Keypad Grid -->
     <GridLayout
