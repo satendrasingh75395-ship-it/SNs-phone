@@ -1,26 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Main Background & Cards (from 19789.jpg) -->
     <color name="sns_bg">#0D0F12</color>
     <color name="sns_surface">#1E2025</color>
     <color name="sns_nav_bar">#14161A</color>
     <color name="sns_nav_pill">#2A2E35</color>
 
-    <!-- Text Colors -->
     <color name="sns_text_primary">#FFFFFF</color>
     <color name="sns_text_secondary">#B0BEC5</color>
     <color name="sns_header_blue">#90CAF9</color>
 
-    <!-- Action Colors -->
     <color name="sns_call_green">#00E676</color>
     <color name="sns_call_green_light">#1B3B2B</color>
     <color name="sns_message_blue">#42A5F5</color>
     <color name="sns_message_blue_light">#1A334D</color>
     <color name="sns_video_green">#00E676</color>
 
-    <!-- Spam & Missed Call Colors -->
     <color name="sns_spam_red">#EF5350</color>
     <color name="sns_spam_bg_top">#4A1A1A</color>
     <color name="sns_spam_bg_bottom">#B71C1C</color>
     <color name="sns_divider">#2C3036</color>
+
+    <!-- Legacy Aliases -->
+    <color name="bg_primary">@color/sns_bg</color>
+    <color name="card_bg">@color/sns_surface</color>
+    <color name="text_primary">@color/sns_text_primary</color>
+    <color name="text_secondary">@color/sns_text_secondary</color>
+    <color name="divider">@color/sns_divider</color>
+    <color name="accent_green">@color/sns_call_green</color>
 </resources>
+
