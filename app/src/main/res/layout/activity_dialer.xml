@@ -2,252 +2,166 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg_white"
+    android:background="@color/sns_bg"
     android:orientation="vertical"
-    android:padding="16dp">
+    android:paddingHorizontal="20dp"
+    android:paddingTop="12dp"
+    android:paddingBottom="16dp">
 
-    <!-- Top Header: Phone + Search + Menu -->
+    <!-- Top Header -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="48dp"
         android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingTop="8dp"
-        android:paddingBottom="8dp">
+        android:orientation="horizontal">
 
         <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="Phone"
-            android:textColor="@color/text_primary"
+            android:textColor="@color/sns_text_primary"
             android:textSize="22sp"
             android:textStyle="bold" />
 
-        <TextView
-            android:id="@+id/btnAddContactTop"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="16dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:text="+ Add"
-            android:textColor="@color/green_call"
-            android:textSize="16sp"
-            android:textStyle="bold" />
-
-        <TextView
+        <ImageButton
             android:id="@+id/btnSearch"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:padding="6dp"
-            android:text="🔍"
-            android:textSize="18sp" />
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Search"
+            android:src="@android:drawable/ic_menu_search" />
     </LinearLayout>
 
-    <!-- Contact Suggestions List -->
-    <TextView
-        android:id="@+id/tvSuggestion"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:text="Type number to search or add..."
-        android:textColor="@color/text_secondary"
-        android:textSize="14sp" />
-
-    <View
+    <!-- Matching Contacts List (stays above typed number) -->
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/rvMatchingContacts"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1" />
+        android:layout_weight="1"
+        android:layout_marginTop="8dp" />
 
-    <!-- Dialed Number Display -->
-    <TextView
-        android:id="@+id/tvDialedNumber"
+    <!-- Typed Phone Number Display -->
+    <EditText
+        android:id="@+id/etPhoneNumber"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="16dp"
+        android:layout_marginBottom="12dp"
+        android:background="@android:color/transparent"
         android:gravity="center"
+        android:hint=""
+        android:inputType="phone"
         android:maxLines="1"
-        android:text=""
-        android:textColor="@color/text_primary"
-        android:textSize="34sp"
-        android:textStyle="normal" />
+        android:showSoftInputOnFocus="false"
+        android:textColor="@color/sns_text_primary"
+        android:textSize="36sp"
+        android:textStyle="bold" />
 
-    <!-- Keypad Rows -->
+    <!-- Fixed 3x4 Keypad Grid -->
     <GridLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:alignmentMode="alignMargins"
         android:columnCount="3"
         android:rowCount="4">
 
         <!-- 1 -->
-        <Button
-            android:id="@+id/btn1"
-            style="?android:attr/borderlessButtonStyle"
-            android:layout_width="0dp"
-            android:layout_height="72dp"
-            android:layout_columnWeight="1"
-            android:text="1"
-            android:textColor="@color/text_primary"
-            android:textSize="28sp" />
-
+        <LinearLayout android:id="@+id/key1" style="@style/KeypadKey">
+            <TextView style="@style/KeypadDigit" android:text="1" />
+            <TextView style="@style/KeypadLetters" android:text="oo" />
+        </LinearLayout>
         <!-- 2 -->
-        <Button
-            android:id="@+id/btn2"
-            style="?android:attr/borderlessButtonStyle"
-            android:layout_width="0dp"
-            android:layout_height="72dp"
-            android:layout_columnWeight="1"
-            android:text="2\nABC"
-            android:textColor="@color/text_primary"
-            android:textSize="24sp" />
-
+        <LinearLayout android:id="@+id/key2" style="@style/KeypadKey">
+            <TextView style="@style/KeypadDigit" android:text="2" />
+            <TextView style="@style/KeypadLetters" android:text="ABC" />
+        </LinearLayout>
         <!-- 3 -->
-        <Button
-            android:id="@+id/btn3"
-            style="?android:attr/borderlessButtonStyle"
-            android:layout_width="0dp"
-            android:layout_height="72dp"
-            android:layout_columnWeight="1"
-            android:text="3\nDEF"
-            android:textColor="@color/text_primary"
-            android:textSize="24sp" />
-
+        <LinearLayout android:id="@+id/key3" style="@style/KeypadKey">
+            <TextView style="@style/KeypadDigit" android:text="3" />
+            <TextView style="@style/KeypadLetters" android:text="DEF" />
+        </LinearLayout>
         <!-- 4 -->
-        <Button
-            android:id="@+id/btn4"
-            style="?android:attr/borderlessButtonStyle"
-            android:layout_width="0dp"
-            android:layout_height="72dp"
-            android:layout_columnWeight="1"
-            android:text="4\nGHI"
-            android:textColor="@color/text_primary"
-            android:textSize="24sp" />
-
+        <LinearLayout android:id="@+id/key4" style="@style/KeypadKey">
+            <TextView style="@style/KeypadDigit" android:text="4" />
+            <TextView style="@style/KeypadLetters" android:text="GHI" />
+        </LinearLayout>
         <!-- 5 -->
-        <Button
-            android:id="@+id/btn5"
-            style="?android:attr/borderlessButtonStyle"
-            android:layout_width="0dp"
-            android:layout_height="72dp"
-            android:layout_columnWeight="1"
-            android:text="5\nJKL"
-            android:textColor="@color/text_primary"
-            android:textSize="24sp" />
-
+        <LinearLayout android:id="@+id/key5" style="@style/KeypadKey">
+            <TextView style="@style/KeypadDigit" android:text="5" />
+            <TextView style="@style/KeypadLetters" android:text="JKL" />
+        </LinearLayout>
         <!-- 6 -->
-        <Button
-            android:id="@+id/btn6"
-            style="?android:attr/borderlessButtonStyle"
-            android:layout_width="0dp"
-            android:layout_height="72dp"
-            android:layout_columnWeight="1"
-            android:text="6\nMNO"
-            android:textColor="@color/text_primary"
-            android:textSize="24sp" />
-
+        <LinearLayout android:id="@+id/key6" style="@style/KeypadKey">
+            <TextView style="@style/KeypadDigit" android:text="6" />
+            <TextView style="@style/KeypadLetters" android:text="MNO" />
+        </LinearLayout>
         <!-- 7 -->
-        <Button
-            android:id="@+id/btn7"
-            style="?android:attr/borderlessButtonStyle"
-            android:layout_width="0dp"
-            android:layout_height="72dp"
-            android:layout_columnWeight="1"
-            android:text="7\nPQRS"
-            android:textColor="@color/text_primary"
-            android:textSize="24sp" />
-
+        <LinearLayout android:id="@+id/key7" style="@style/KeypadKey">
+            <TextView style="@style/KeypadDigit" android:text="7" />
+            <TextView style="@style/KeypadLetters" android:text="PQRS" />
+        </LinearLayout>
         <!-- 8 -->
-        <Button
-            android:id="@+id/btn8"
-            style="?android:attr/borderlessButtonStyle"
-            android:layout_width="0dp"
-            android:layout_height="72dp"
-            android:layout_columnWeight="1"
-            android:text="8\nTUV"
-            android:textColor="@color/text_primary"
-            android:textSize="24sp" />
-
+        <LinearLayout android:id="@+id/key8" style="@style/KeypadKey">
+            <TextView style="@style/KeypadDigit" android:text="8" />
+            <TextView style="@style/KeypadLetters" android:text="TUV" />
+        </LinearLayout>
         <!-- 9 -->
-        <Button
-            android:id="@+id/btn9"
-            style="?android:attr/borderlessButtonStyle"
-            android:layout_width="0dp"
-            android:layout_height="72dp"
-            android:layout_columnWeight="1"
-            android:text="9\nWXYZ"
-            android:textColor="@color/text_primary"
-            android:textSize="24sp" />
-
+        <LinearLayout android:id="@+id/key9" style="@style/KeypadKey">
+            <TextView style="@style/KeypadDigit" android:text="9" />
+            <TextView style="@style/KeypadLetters" android:text="WXYZ" />
+        </LinearLayout>
         <!-- * -->
-        <Button
-            android:id="@+id/btnStar"
-            style="?android:attr/borderlessButtonStyle"
-            android:layout_width="0dp"
-            android:layout_height="72dp"
-            android:layout_columnWeight="1"
-            android:text="*"
-            android:textColor="@color/text_primary"
-            android:textSize="30sp" />
-
+        <LinearLayout android:id="@+id/keyStar" style="@style/KeypadKey">
+            <TextView style="@style/KeypadDigit" android:text="*" />
+            <TextView style="@style/KeypadLetters" android:text="" />
+        </LinearLayout>
         <!-- 0 -->
-        <Button
-            android:id="@+id/btn0"
-            style="?android:attr/borderlessButtonStyle"
-            android:layout_width="0dp"
-            android:layout_height="72dp"
-            android:layout_columnWeight="1"
-            android:text="0\n+"
-            android:textColor="@color/text_primary"
-            android:textSize="24sp" />
-
+        <LinearLayout android:id="@+id/key0" style="@style/KeypadKey">
+            <TextView style="@style/KeypadDigit" android:text="0" />
+            <TextView style="@style/KeypadLetters" android:text="+" />
+        </LinearLayout>
         <!-- # -->
-        <Button
-            android:id="@+id/btnHash"
-            style="?android:attr/borderlessButtonStyle"
-            android:layout_width="0dp"
-            android:layout_height="72dp"
-            android:layout_columnWeight="1"
-            android:text="#"
-            android:textColor="@color/text_primary"
-            android:textSize="26sp" />
+        <LinearLayout android:id="@+id/keyHash" style="@style/KeypadKey">
+            <TextView style="@style/KeypadDigit" android:text="#" />
+            <TextView style="@style/KeypadLetters" android:text="" />
+        </LinearLayout>
     </GridLayout>
 
-    <!-- Bottom Action Row: Video | Call | Backspace -->
+    <!-- Bottom Action Row: Video | Green Call | Backspace -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:layout_marginBottom="16dp"
+        android:layout_height="84dp"
+        android:layout_marginTop="8dp"
         android:gravity="center"
         android:orientation="horizontal">
 
-        <Button
-            android:id="@+id/btnVideo"
-            style="?android:attr/borderlessButtonStyle"
+        <ImageButton
+            android:id="@+id/btnVideoCall"
             android:layout_width="0dp"
             android:layout_height="56dp"
             android:layout_weight="1"
-            android:text="📹"
-            android:textSize="22sp" />
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Video Call"
+            android:src="@android:drawable/presence_video_online" />
 
-        <Button
+        <ImageButton
             android:id="@+id/btnCall"
-            android:layout_width="72dp"
-            android:layout_height="72dp"
-            android:backgroundTint="@color/green_call"
-            android:text="📞"
-            android:textColor="#FFFFFF"
-            android:textSize="26sp" />
+            android:layout_width="68dp"
+            android:layout_height="68dp"
+            android:background="@drawable/bg_circle_green"
+            android:contentDescription="Call"
+            android:padding="18dp"
+            android:scaleType="centerInside"
+            android:src="@android:drawable/stat_sys_phone_call" />
 
-        <Button
-            android:id="@+id/btnDelete"
-            style="?android:attr/borderlessButtonStyle"
+        <ImageButton
+            android:id="@+id/btnBackspace"
             android:layout_width="0dp"
             android:layout_height="56dp"
             android:layout_weight="1"
-            android:text="⌫"
-            android:textColor="@color/text_secondary"
-            android:textSize="24sp" />
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Backspace"
+            android:src="@android:drawable/ic_input_delete" />
     </LinearLayout>
+
 </LinearLayout>
+
